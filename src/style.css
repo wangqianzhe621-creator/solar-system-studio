@@ -230,3 +230,18 @@ body:not(.pure-mode) #restore-hud-btn {
     transform: rotate(360deg);
   }
 }
+
+#dive-danger-vignette {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    circle at center,
+    rgba(127, 29, 29, 0) 42%,
+    rgba(220, 38, 38, 0.42) 78%,
+    rgba(185, 28, 28, 0.88) 100%
+  );
+  transition: opacity 0.25s ease;
+}

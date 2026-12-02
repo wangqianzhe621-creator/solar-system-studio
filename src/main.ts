@@ -3,11 +3,13 @@ import { AssetLoader } from './core/AssetLoader';
 import { Engine } from './core/Engine';
 import { QualityManager } from './core/QualityManager';
 import { SceneManager } from './core/SceneManager';
+import type { DiveBodyId } from './data/atmosphereData';
+import { GasGiantDiveScene } from './scenes/GasGiantDiveScene';
 import { InteriorCutawayScene } from './scenes/InteriorCutawayScene';
 import { SolarOverviewScene } from './scenes/SolarOverviewScene';
 import { HudController } from './ui/HudController';
 import { InfoCard } from './ui/InfoCard';
-import { TelemetryPanel } from './ui/TelemetryPanel';
+import { DiveTelemetryController, TelemetryPanel } from './ui/TelemetryPanel';
 
 async function bootstrap(): Promise<void> {
   const container = document.getElementById('canvas-container')!;
@@ -25,6 +27,7 @@ async function bootstrap(): Promise<void> {
   let sceneManager!: SceneManager;
   let hud!: HudController;
   let telemetryPanel!: TelemetryPanel;
+  let divePanel!: DiveTelemetryController;
 
   const engine = new Engine(container, qualityManager, {
     onFrame: (dt, elapsed) => {
@@ -55,19 +58,32 @@ async function bootstrap(): Promise<void> {
     onEnterInterior: (bodyId) => {
       void enterInteriorScene(bodyId);
     },
+    onEnterDive: (bodyId) => {
+      void enterDiveScene(bodyId === 'saturn' ? 'saturn' : 'jupiter');
+    },
   });
 
   const enterOverviewScene = async (bodyId?: string): Promise<void> => {
     telemetryPanel.setVisible(false);
+    divePanel.setVisible(false);
     hud.setSceneMode('overview');
     await sceneManager.switchTo('overview', bodyId ? { bodyId } : undefined);
   };
 
   const enterInteriorScene = async (bodyId: string): Promise<void> => {
     infoCard.hide();
+    divePanel.setVisible(false);
     hud.setSceneMode('interior');
     telemetryPanel.setVisible(true);
     await sceneManager.switchTo('interior', { bodyId });
+  };
+
+  const enterDiveScene = async (bodyId: DiveBodyId): Promise<void> => {
+    infoCard.hide();
+    telemetryPanel.setVisible(false);
+    hud.setSceneMode('dive');
+    divePanel.setVisible(true);
+    await sceneManager.switchTo('dive', { bodyId });
   };
 
   telemetryPanel = new TelemetryPanel({
@@ -109,6 +125,33 @@ async function bootstrap(): Promise<void> {
     },
   });
 
+  divePanel = new DiveTelemetryController({
+    onModeChange: (mode) => {
+      const active = sceneManager.getActiveScene();
+      if (active instanceof GasGiantDiveScene) {
+        active.setDiveMode(mode);
+      }
+    },
+    onDepthScrub: (depthKm) => {
+      const active = sceneManager.getActiveScene();
+      if (active instanceof GasGiantDiveScene) {
+        active.setTargetDepthKm(depthKm);
+      }
+    },
+    onSwitchBody: (bodyId) => {
+      const active = sceneManager.getActiveScene();
+      if (active instanceof GasGiantDiveScene && active.getBodyId() === bodyId) {
+        return;
+      }
+      void enterDiveScene(bodyId);
+    },
+    onEmergencyAscend: () => {
+      const active = sceneManager.getActiveScene();
+      const bodyId = active instanceof GasGiantDiveScene ? active.getBodyId() : undefined;
+      void enterOverviewScene(bodyId);
+    },
+  });
+
   hud = new HudController(qualityManager, {
     onSelectBody: (id) => {
       const active = sceneManager.getActiveScene();
@@ -125,6 +168,8 @@ async function bootstrap(): Promise<void> {
     onEscape: () => {
       const active = sceneManager.getActiveScene();
       if (active instanceof InteriorCutawayScene) {
+        void enterOverviewScene(active.getBodyId());
+      } else if (active instanceof GasGiantDiveScene) {
         void enterOverviewScene(active.getBodyId());
       } else if (active instanceof SolarOverviewScene) {
         active.resetOverview();
@@ -167,6 +212,14 @@ async function bootstrap(): Promise<void> {
       },
       onCutAngleSync: (deg) => {
         telemetryPanel.syncCutAngleFromScene(deg);
+      },
+    });
+  });
+
+  sceneManager.register('dive', () => {
+    return new GasGiantDiveScene({
+      onTelemetry: (sample, mode, lightningActive) => {
+        divePanel.update(sample, mode, lightningActive);
       },
     });
   });

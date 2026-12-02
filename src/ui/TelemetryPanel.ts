@@ -1,9 +1,15 @@
 import { CELESTIAL_BY_ID } from '../data/celestialData';
 import {
+  DIVE_ATMOSPHERE_DATA,
+  type AtmosphereSample,
+  type DiveBodyId,
+} from '../data/atmosphereData';
+import {
   INTERIOR_BODY_ORDER,
   type InteriorLayerData,
   type PlanetInteriorSpec,
 } from '../data/interiorData';
+import type { DiveMotionMode } from '../scenes/GasGiantDiveScene';
 
 export interface TelemetryPanelCallbacks {
   onCutAngleChange: (deg: number) => void;
@@ -257,5 +263,255 @@ export class TelemetryPanel {
     this.cutSlider.removeEventListener('pointerup', this.handleCutEnd);
     this.explodeSlider.removeEventListener('input', this.handleExplodeInput);
     this.returnBtn.removeEventListener('click', this.handleReturn);
+  }
+}
+
+export interface DiveTelemetryCallbacks {
+  onModeChange: (mode: DiveMotionMode) => void;
+  onDepthScrub: (depthKm: number) => void;
+  onSwitchBody: (bodyId: DiveBodyId) => void;
+  onEmergencyAscend: () => void;
+}
+
+export class DiveTelemetryController {
+  private readonly toolbarEl: HTMLElement;
+  private readonly panelEl: HTMLElement;
+  private readonly vignetteEl: HTMLElement;
+  private readonly dangerBannerEl: HTMLElement;
+
+  private readonly bodyButtons: HTMLButtonElement[];
+  private readonly modeButtons: Record<DiveMotionMode, HTMLButtonElement>;
+  private readonly headlightBadge: HTMLElement;
+  private readonly emergencyBtn: HTMLButtonElement;
+
+  private readonly planetCnEl: HTMLElement;
+  private readonly planetEnEl: HTMLElement;
+  private readonly statusBadgeEl: HTMLElement;
+  private readonly depthSlider: HTMLInputElement;
+  private readonly depthValueEl: HTMLElement;
+  private readonly quickZonesEl: HTMLElement;
+
+  private readonly readoutDepthEl: HTMLElement;
+  private readonly readoutPressureEl: HTMLElement;
+  private readonly readoutTempEl: HTMLElement;
+  private readonly readoutWindEl: HTMLElement;
+
+  private readonly layerDotEl: HTMLElement;
+  private readonly layerNameEl: HTMLElement;
+  private readonly layerEnEl: HTMLElement;
+  private readonly layerPhenomenonEl: HTMLElement;
+  private readonly layerCompEl: HTMLElement;
+  private readonly layerDescEl: HTMLElement;
+  private readonly lightningBadgeEl: HTMLElement;
+
+  private readonly callbacks: DiveTelemetryCallbacks;
+  private isDepthDragging = false;
+  private renderedBodyId: DiveBodyId | null = null;
+  private renderedLayerId: string | null = null;
+
+  constructor(callbacks: DiveTelemetryCallbacks) {
+    this.callbacks = callbacks;
+
+    this.toolbarEl = document.getElementById('dive-toolbar')!;
+    this.panelEl = document.getElementById('dive-telemetry-panel')!;
+    this.vignetteEl = document.getElementById('dive-danger-vignette')!;
+    this.dangerBannerEl = document.getElementById('dive-danger-banner')!;
+
+    this.bodyButtons = Array.from(
+      document.querySelectorAll<HTMLButtonElement>('[data-dive-body]'),
+    );
+    this.modeButtons = {
+      ascend: document.getElementById('dive-mode-ascend') as HTMLButtonElement,
+      hover: document.getElementById('dive-mode-hover') as HTMLButtonElement,
+      dive: document.getElementById('dive-mode-dive') as HTMLButtonElement,
+    };
+    this.headlightBadge = document.getElementById('dive-headlight-badge')!;
+    this.emergencyBtn = document.getElementById('btn-emergency-ascend') as HTMLButtonElement;
+
+    this.planetCnEl = document.getElementById('dive-planet-cn')!;
+    this.planetEnEl = document.getElementById('dive-planet-en')!;
+    this.statusBadgeEl = document.getElementById('dive-status-badge')!;
+    this.depthSlider = document.getElementById('dive-depth-slider') as HTMLInputElement;
+    this.depthValueEl = document.getElementById('dive-depth-value')!;
+    this.quickZonesEl = document.getElementById('dive-quick-zones')!;
+
+    this.readoutDepthEl = document.getElementById('dive-readout-depth')!;
+    this.readoutPressureEl = document.getElementById('dive-readout-pressure')!;
+    this.readoutTempEl = document.getElementById('dive-readout-temp')!;
+    this.readoutWindEl = document.getElementById('dive-readout-wind')!;
+
+    this.layerDotEl = document.getElementById('dive-layer-dot')!;
+    this.layerNameEl = document.getElementById('dive-layer-name')!;
+    this.layerEnEl = document.getElementById('dive-layer-en')!;
+    this.layerPhenomenonEl = document.getElementById('dive-layer-phenomenon')!;
+    this.layerCompEl = document.getElementById('dive-layer-comp')!;
+    this.layerDescEl = document.getElementById('dive-layer-desc')!;
+    this.lightningBadgeEl = document.getElementById('dive-lightning-badge')!;
+
+    this.bindEvents();
+  }
+
+  private bindEvents(): void {
+    for (const btn of this.bodyButtons) {
+      btn.addEventListener('click', () => {
+        const bodyId = btn.dataset.diveBody as DiveBodyId | undefined;
+        if (bodyId) this.callbacks.onSwitchBody(bodyId);
+      });
+    }
+
+    this.modeButtons.ascend.addEventListener('click', () => this.callbacks.onModeChange('ascend'));
+    this.modeButtons.hover.addEventListener('click', () => this.callbacks.onModeChange('hover'));
+    this.modeButtons.dive.addEventListener('click', () => this.callbacks.onModeChange('dive'));
+
+    this.depthSlider.addEventListener('pointerdown', this.handleDepthStart);
+    this.depthSlider.addEventListener('input', this.handleDepthInput);
+    this.depthSlider.addEventListener('pointerup', this.handleDepthEnd);
+    this.emergencyBtn.addEventListener('click', this.handleEmergency);
+  }
+
+  private readonly handleDepthStart = (): void => {
+    this.isDepthDragging = true;
+  };
+
+  private readonly handleDepthInput = (e: Event): void => {
+    this.isDepthDragging = true;
+    const km = parseFloat((e.target as HTMLInputElement).value);
+    this.depthValueEl.textContent = `${Math.round(km)} km`;
+    this.callbacks.onDepthScrub(km);
+  };
+
+  private readonly handleDepthEnd = (): void => {
+    this.isDepthDragging = false;
+  };
+
+  private readonly handleEmergency = (): void => {
+    this.callbacks.onEmergencyAscend();
+  };
+
+  setVisible(visible: boolean): void {
+    this.toolbarEl.classList.toggle('hidden', !visible);
+    this.panelEl.classList.toggle('hidden', !visible);
+    this.vignetteEl.classList.toggle('hidden', !visible);
+    if (!visible) {
+      this.vignetteEl.style.opacity = '0';
+      this.renderedBodyId = null;
+      this.renderedLayerId = null;
+    }
+  }
+
+  private renderQuickZones(bodyId: DiveBodyId): void {
+    const spec = DIVE_ATMOSPHERE_DATA[bodyId];
+    this.quickZonesEl.innerHTML = '';
+    for (const zone of spec.quickZones) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.dataset.diveZoneDepth = String(zone.depthKm);
+      btn.className =
+        'px-2.5 py-1.5 rounded-xl bg-slate-900/65 hover:bg-slate-800/80 border border-slate-800 text-[11px] text-slate-300 hover:text-white transition text-center cursor-pointer';
+      btn.textContent = zone.label;
+      btn.addEventListener('click', () => {
+        this.depthSlider.value = String(zone.depthKm);
+        this.depthValueEl.textContent = `${zone.depthKm} km`;
+        this.callbacks.onDepthScrub(zone.depthKm);
+      });
+      this.quickZonesEl.appendChild(btn);
+    }
+  }
+
+  private formatPressure(bar: number): string {
+    if (bar < 10) return `${bar.toFixed(2)} bar`;
+    if (bar < 100) return `${bar.toFixed(1)} bar`;
+    return `${Math.round(bar).toLocaleString()} bar`;
+  }
+
+  update(sample: AtmosphereSample, mode: DiveMotionMode, lightningActive: boolean): void {
+    if (this.renderedBodyId !== sample.bodyId) {
+      this.renderedBodyId = sample.bodyId;
+      this.planetCnEl.textContent = sample.bodyNameCn;
+      this.planetEnEl.textContent = `${sample.bodyNameEn} // ATMOSPHERE DIVE`;
+      this.renderQuickZones(sample.bodyId);
+
+      for (const btn of this.bodyButtons) {
+        const active = btn.dataset.diveBody === sample.bodyId;
+        btn.classList.toggle('bg-amber-500/25', active);
+        btn.classList.toggle('text-amber-200', active);
+        btn.classList.toggle('text-slate-300', !active);
+      }
+    }
+
+    (Object.keys(this.modeButtons) as DiveMotionMode[]).forEach((k) => {
+      const active = k === mode;
+      const btn = this.modeButtons[k];
+      btn.classList.toggle('bg-sky-500/25', active);
+      btn.classList.toggle('text-sky-300', active);
+      btn.classList.toggle('text-slate-300', !active);
+    });
+
+    const depthRounded = Math.round(sample.depthKm);
+    if (!this.isDepthDragging) {
+      this.depthSlider.value = String(depthRounded);
+    }
+    this.depthValueEl.textContent = `${depthRounded} km`;
+
+    this.readoutDepthEl.textContent = `${depthRounded.toLocaleString()} km`;
+    this.readoutPressureEl.textContent = this.formatPressure(sample.pressureBar);
+    this.readoutTempEl.textContent = `${Math.round(sample.tempC).toLocaleString()} °C`;
+    this.readoutWindEl.textContent = `${Math.round(sample.windKmh).toLocaleString()} km/h`;
+
+    const hlOn = sample.headlightStrength > 0.25;
+    this.headlightBadge.textContent = hlOn ? '探照灯：已开启' : '探照灯：待机';
+    this.headlightBadge.classList.toggle('text-sky-200', hlOn);
+    this.headlightBadge.classList.toggle('bg-sky-500/20', hlOn);
+    this.headlightBadge.classList.toggle('border-sky-400/45', hlOn);
+    this.headlightBadge.classList.toggle('text-slate-400', !hlOn);
+
+    this.lightningBadgeEl.classList.toggle(
+      'hidden',
+      !lightningActive && sample.lightningProbability < 0.2,
+    );
+
+    const isDanger = sample.dangerLevel > 0.15;
+    this.dangerBannerEl.classList.toggle('hidden', !isDanger);
+    this.vignetteEl.style.opacity = isDanger ? String(0.18 + sample.dangerLevel * 0.72) : '0';
+
+    if (isDanger) {
+      this.statusBadgeEl.textContent = '临界警报';
+      this.statusBadgeEl.className =
+        'text-[10px] px-2 py-0.5 rounded-full bg-red-500/25 text-red-200 border border-red-400/50';
+    } else if (hlOn) {
+      this.statusBadgeEl.textContent = '深渊探测';
+      this.statusBadgeEl.className =
+        'text-[10px] px-2 py-0.5 rounded-full bg-indigo-500/25 text-indigo-200 border border-indigo-400/40';
+    } else {
+      this.statusBadgeEl.textContent = '下潜正常';
+      this.statusBadgeEl.className =
+        'text-[10px] px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-400/30';
+    }
+
+    if (this.renderedLayerId !== sample.activeLayer.id) {
+      this.renderedLayerId = sample.activeLayer.id;
+      const layer = sample.activeLayer;
+      this.layerDotEl.style.background = layer.badgeColor;
+      this.layerNameEl.textContent = layer.nameCn;
+      this.layerEnEl.textContent = layer.nameEn;
+      this.layerPhenomenonEl.textContent = layer.phenomenonHint;
+      this.layerDescEl.textContent = layer.description;
+
+      this.layerCompEl.innerHTML = '';
+      for (const comp of layer.composition) {
+        const tag = document.createElement('span');
+        tag.className =
+          'text-[10px] px-2 py-0.5 rounded-full bg-slate-800/90 text-slate-200 border border-slate-700/70';
+        tag.textContent = comp;
+        this.layerCompEl.appendChild(tag);
+      }
+    }
+  }
+
+  dispose(): void {
+    this.depthSlider.removeEventListener('pointerdown', this.handleDepthStart);
+    this.depthSlider.removeEventListener('input', this.handleDepthInput);
+    this.depthSlider.removeEventListener('pointerup', this.handleDepthEnd);
+    this.emergencyBtn.removeEventListener('click', this.handleEmergency);
   }
 }
