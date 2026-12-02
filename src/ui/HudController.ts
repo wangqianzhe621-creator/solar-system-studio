@@ -8,6 +8,7 @@ import type { SceneId } from '../scenes/BaseScene';
 export interface HudCallbacks {
   onSelectBody: (id: string) => void;
   onResetOverview: () => void;
+  onTriggerSolarStorm?: () => void;
   onEscape?: () => void;
   onSettingsChange: (settings: OverviewSettingsSnapshot) => void;
 }
@@ -27,6 +28,8 @@ export class HudController {
   private readonly speedSlider: HTMLInputElement;
   private readonly speedValue: HTMLElement;
   private readonly btnOverview: HTMLButtonElement;
+  private readonly btnSolarStorm: HTMLButtonElement;
+  private readonly btnSolarStormLabel: HTMLElement;
   private readonly btnOrbits: HTMLButtonElement;
   private readonly btnLabels: HTMLButtonElement;
   private readonly btnAsteroids: HTMLButtonElement;
@@ -68,6 +71,8 @@ export class HudController {
     this.speedSlider = document.getElementById('speed-slider') as HTMLInputElement;
     this.speedValue = document.getElementById('speed-value')!;
     this.btnOverview = document.getElementById('btn-overview') as HTMLButtonElement;
+    this.btnSolarStorm = document.getElementById('btn-solar-storm') as HTMLButtonElement;
+    this.btnSolarStormLabel = document.getElementById('btn-solar-storm-label')!;
     this.btnOrbits = document.getElementById('btn-orbits') as HTMLButtonElement;
     this.btnLabels = document.getElementById('btn-labels') as HTMLButtonElement;
     this.btnAsteroids = document.getElementById('btn-asteroids') as HTMLButtonElement;
@@ -111,6 +116,7 @@ export class HudController {
     this.btnPlayPause.addEventListener('click', this.togglePlay);
     this.speedSlider.addEventListener('input', this.handleSpeedInput);
     this.btnOverview.addEventListener('click', this.handleOverviewClick);
+    this.btnSolarStorm.addEventListener('click', this.handleSolarStormClick);
     this.btnOrbits.addEventListener('click', this.handleOrbitsToggle);
     this.btnLabels.addEventListener('click', this.handleLabelsToggle);
     this.btnAsteroids.addEventListener('click', this.handleAsteroidsToggle);
@@ -162,6 +168,10 @@ export class HudController {
 
   private readonly handleOverviewClick = (): void => {
     this.callbacks.onResetOverview();
+  };
+
+  private readonly handleSolarStormClick = (): void => {
+    this.callbacks.onTriggerSolarStorm?.();
   };
 
   private readonly handleOrbitsToggle = (): void => {
@@ -260,11 +270,24 @@ export class HudController {
     this.renderNotice.classList.add('hidden');
   }
 
+  setSolarStormState(active: boolean, phaseText?: string): void {
+    this.btnSolarStormLabel.textContent =
+      active && phaseText ? phaseText : '触发太阳风暴';
+    this.btnSolarStorm.classList.toggle('bg-amber-500/35', active);
+    this.btnSolarStorm.classList.toggle('border-amber-300/75', active);
+    this.btnSolarStorm.classList.toggle('text-amber-100', active);
+    this.btnSolarStorm.classList.toggle('animate-pulse', active);
+    this.btnSolarStorm.classList.toggle('bg-amber-500/20', !active);
+    this.btnSolarStorm.classList.toggle('border-amber-400/45', !active);
+    this.btnSolarStorm.classList.toggle('text-amber-200', !active);
+  }
+
   dispose(): void {
     this.unsubscribeQuality();
     this.btnPlayPause.removeEventListener('click', this.togglePlay);
     this.speedSlider.removeEventListener('input', this.handleSpeedInput);
     this.btnOverview.removeEventListener('click', this.handleOverviewClick);
+    this.btnSolarStorm.removeEventListener('click', this.handleSolarStormClick);
     this.btnOrbits.removeEventListener('click', this.handleOrbitsToggle);
     this.btnLabels.removeEventListener('click', this.handleLabelsToggle);
     this.btnAsteroids.removeEventListener('click', this.handleAsteroidsToggle);

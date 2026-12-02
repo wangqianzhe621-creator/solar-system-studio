@@ -70,6 +70,12 @@ async function bootstrap(): Promise<void> {
     onEnterLanding: () => {
       void enterMarsScene();
     },
+    onTriggerSolarStorm: () => {
+      const active = sceneManager.getActiveScene();
+      if (active instanceof SolarOverviewScene) {
+        active.triggerSolarStorm();
+      }
+    },
   });
 
   const enterOverviewScene = async (bodyId?: string): Promise<void> => {
@@ -216,6 +222,12 @@ async function bootstrap(): Promise<void> {
         active.resetOverview();
       }
     },
+    onTriggerSolarStorm: () => {
+      const active = sceneManager.getActiveScene();
+      if (active instanceof SolarOverviewScene) {
+        active.triggerSolarStorm();
+      }
+    },
     onEscape: () => {
       const active = sceneManager.getActiveScene();
       if (active instanceof InteriorCutawayScene) {
@@ -248,6 +260,9 @@ async function bootstrap(): Promise<void> {
       onSelectBody: (body) => {
         infoCard.show(body);
         hud.setSelectedNavBody(body?.id ?? null);
+      },
+      onSolarStormStateChange: (active, phaseText) => {
+        hud.setSolarStormState(active, phaseText);
       },
     });
   });

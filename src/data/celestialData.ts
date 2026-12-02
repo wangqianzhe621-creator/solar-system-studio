@@ -2,6 +2,7 @@ export interface CelestialCapabilities {
   interior?: boolean;
   dive?: boolean;
   landing?: boolean;
+  solarStorm?: boolean;
 }
 
 export interface CelestialBodyData {
@@ -43,7 +44,7 @@ export const CELESTIAL_DATA: readonly CelestialBodyData[] = [
     rotationPeriod: '约 25 天 (赤道)',
     temp: '光球层约 5,500°C',
     desc: '太阳占据了整个太阳系总质量的 99.86%。其核心每秒将约 6 亿吨氢通过核聚变转化为氦，释放出的光和热维系着地球上的全部生命。',
-    capabilities: { interior: true },
+    capabilities: { interior: true, solarStorm: true },
   },
   {
     id: 'mercury',
@@ -100,7 +101,7 @@ export const CELESTIAL_DATA: readonly CelestialBodyData[] = [
     rotationPeriod: '23小时56分',
     temp: '平均 15°C',
     desc: '目前宇宙中已知唯一孕育生命并拥有稳定液态水海洋的星球。全球磁场与富含氮氧的大气层共同抵御太阳风与宇宙射线，四季因 23.4° 轴倾角而交替。',
-    capabilities: { interior: true },
+    capabilities: { interior: true, solarStorm: true },
   },
   {
     id: 'moon',

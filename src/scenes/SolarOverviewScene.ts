@@ -5,6 +5,7 @@ import { disposeObject3D } from '../core/dispose';
 import { createGlowTexture, createStarSpriteTexture } from '../core/ProceduralTextures';
 import type { QualityTier } from '../core/QualityManager';
 import { BaseScene, type SceneContext, type SceneSwitchParams } from './BaseScene';
+import { SolarStormEffect } from './SolarStormEffect';
 
 import sunVertShader from '../shaders/sun.vert.glsl?raw';
 import sunFragShader from '../shaders/sun.frag.glsl?raw';
@@ -26,11 +27,13 @@ export interface OverviewSettingsSnapshot {
 export interface SolarOverviewCallbacks {
   getSettings: () => OverviewSettingsSnapshot;
   onSelectBody: (body: CelestialBodyData | null) => void;
+  onSolarStormStateChange?: (active: boolean, phaseText: string) => void;
 }
 
 interface BodyNode {
   data: CelestialBodyData;
   group: THREE.Group;
+  tiltGroup: THREE.Group | null;
   mesh: THREE.Mesh;
   cloudMesh: THREE.Mesh | null;
   orbitLine: THREE.LineLoop | null;
@@ -55,6 +58,7 @@ export class SolarOverviewScene extends BaseScene {
   private starsPoints: THREE.Points | null = null;
   private sunShaderMat: THREE.ShaderMaterial | null = null;
   private saturnRingMat: THREE.ShaderMaterial | null = null;
+  private solarStorm: SolarStormEffect | null = null;
 
   private isPlaying = true;
   private speedMultiplier = 1.0;
@@ -115,6 +119,12 @@ export class SolarOverviewScene extends BaseScene {
     this.buildDeepSpace();
     this.buildSolarBodies();
     this.buildAsteroidBelt();
+
+    this.solarStorm = new SolarStormEffect(this.scene, {
+      onStateChange: (active, phaseText) => {
+        this.callbacks.onSolarStormStateChange?.(active, phaseText);
+      },
+    });
 
     const domEl = context.engine.domElement;
     domEl.addEventListener('pointerdown', this.handlePointerDown);
@@ -231,6 +241,7 @@ export class SolarOverviewScene extends BaseScene {
 
       let mesh: THREE.Mesh;
       let cloudMesh: THREE.Mesh | null = null;
+      let tiltGroup: THREE.Group | null = null;
 
       if (data.id === 'sun') {
         const sunTex = loader.getTexture('sun');
@@ -263,7 +274,7 @@ export class SolarOverviewScene extends BaseScene {
         glowSprite.scale.set(data.radius * 4.4, data.radius * 4.4, 1);
         group.add(glowSprite);
       } else {
-        const tiltGroup = new THREE.Group();
+        tiltGroup = new THREE.Group();
         tiltGroup.rotation.z = THREE.MathUtils.degToRad(data.tilt);
 
         if (data.id === 'earth') {
@@ -448,6 +459,7 @@ export class SolarOverviewScene extends BaseScene {
       this.bodies.set(data.id, {
         data,
         group,
+        tiltGroup,
         mesh,
         cloudMesh,
         orbitLine,
@@ -516,6 +528,7 @@ export class SolarOverviewScene extends BaseScene {
     const body = this.bodies.get(id);
     if (!body) return;
 
+    this.solarStorm?.releaseCamera();
     this.selectedId = id;
     this.highlightOrbit(id);
     this.bodies.forEach((b) => {
@@ -546,6 +559,7 @@ export class SolarOverviewScene extends BaseScene {
   }
 
   resetOverview(): void {
+    this.solarStorm?.releaseCamera();
     this.selectedId = null;
     this.highlightOrbit(null);
     this.bodies.forEach((b) => b.labelEl.classList.remove('active'));
@@ -555,6 +569,27 @@ export class SolarOverviewScene extends BaseScene {
     this.flyFromTarget.copy(this.controls.target);
     this.flyStartTime = performance.now() / 1000;
     this.isFlying = true;
+  }
+
+  triggerSolarStorm(): void {
+    const earthNode = this.bodies.get('earth');
+    if (!earthNode || !earthNode.tiltGroup || !this.solarStorm) return;
+
+    this.isFlying = false;
+    this.selectedId = null;
+    this.highlightOrbit(null);
+    this.bodies.forEach((b) => b.labelEl.classList.remove('active'));
+    this.callbacks.onSelectBody(null);
+
+    this.scene.updateMatrixWorld(true);
+    earthNode.group.getWorldPosition(this.worldPos);
+    this.solarStorm.start(
+      this.camera,
+      this.controls,
+      this.worldPos,
+      earthNode.tiltGroup,
+      this.context.qualityManager.getTier(),
+    );
   }
 
   setPlaying(playing: boolean): void {
@@ -616,6 +651,14 @@ export class SolarOverviewScene extends BaseScene {
 
     this.scene.updateMatrixWorld(true);
 
+    if (this.solarStorm?.isActive()) {
+      const earthNode = this.bodies.get('earth');
+      if (earthNode) {
+        earthNode.group.getWorldPosition(this.worldPos);
+        this.solarStorm.update(dt, elapsed, this.worldPos, earthNode.tiltGroup);
+      }
+    }
+
     if (this.saturnRingMat) {
       const saturn = this.bodies.get('saturn');
       if (saturn) {
@@ -623,7 +666,9 @@ export class SolarOverviewScene extends BaseScene {
       }
     }
 
-    if (this.isFlying) {
+    if (this.solarStorm?.isControllingCamera()) {
+      // Storm camera guidance owns framing until animation finishes or user drags
+    } else if (this.isFlying) {
       const t = Math.min((performance.now() / 1000 - this.flyStartTime) / this.flyDuration, 1);
       const ease = 1 - Math.pow(1 - t, 3);
 
@@ -685,6 +730,7 @@ export class SolarOverviewScene extends BaseScene {
 
   private readonly handleControlStart = (): void => {
     this.isFlying = false;
+    this.solarStorm?.releaseCamera();
   };
 
   private readonly handlePointerDown = (e: PointerEvent): void => {
@@ -728,6 +774,9 @@ export class SolarOverviewScene extends BaseScene {
 
     this.sunShaderMat = null;
     this.saturnRingMat = null;
+
+    this.solarStorm?.dispose();
+    this.solarStorm = null;
 
     disposeObject3D(this.scene, this.context.assetLoader.getCachedTextures());
   }

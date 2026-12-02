@@ -6,12 +6,15 @@ export interface InfoCardCallbacks {
   onEnterInterior?: (bodyId: string) => void;
   onEnterDive?: (bodyId: string) => void;
   onEnterLanding?: (bodyId: string) => void;
+  onTriggerSolarStorm?: () => void;
 }
 
 interface ExploreActionConfig {
-  key: 'interior' | 'dive' | 'landing';
+  key: 'interior' | 'dive' | 'landing' | 'solarStorm';
   label: string;
   stageTag: string;
+  badgeText?: string;
+  variant?: 'indigo' | 'amber';
   iconSvg: string;
   enabled: boolean;
 }
@@ -128,6 +131,19 @@ export class InfoCard {
       });
     }
 
+    if (body.capabilities.solarStorm) {
+      actions.push({
+        key: 'solarStorm',
+        label: '触发太阳风暴',
+        stageTag: '即将开放',
+        badgeText: 'CME + 极光',
+        variant: 'amber',
+        enabled: Boolean(this.callbacks.onTriggerSolarStorm),
+        iconSvg:
+          '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>',
+      });
+    }
+
     this.deepListEl.innerHTML = '';
     if (actions.length === 0) {
       this.deepSectionEl.classList.add('hidden');
@@ -142,16 +158,22 @@ export class InfoCard {
       btn.disabled = !action.enabled;
 
       if (action.enabled) {
-        btn.className =
-          'w-full px-3 py-2 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/35 text-indigo-200 text-xs font-medium transition flex items-center justify-between cursor-pointer';
+        const isAmber = action.variant === 'amber';
+        btn.className = isAmber
+          ? 'w-full px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 text-xs font-medium transition flex items-center justify-between cursor-pointer'
+          : 'w-full px-3 py-2 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/35 text-indigo-200 text-xs font-medium transition flex items-center justify-between cursor-pointer';
+        const pillClass = isAmber
+          ? 'text-[10px] px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-200'
+          : 'text-[10px] px-1.5 py-0.5 rounded bg-indigo-500/25 text-indigo-200';
         btn.innerHTML = `
           <span class="flex items-center gap-2">${action.iconSvg}<span>${action.label}</span></span>
-          <span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-500/25 text-indigo-200">探索</span>
+          <span class="${pillClass}">${action.badgeText ?? '探索'}</span>
         `;
         btn.addEventListener('click', () => {
           if (action.key === 'interior') this.callbacks.onEnterInterior?.(body.id);
           if (action.key === 'dive') this.callbacks.onEnterDive?.(body.id);
           if (action.key === 'landing') this.callbacks.onEnterLanding?.(body.id);
+          if (action.key === 'solarStorm') this.callbacks.onTriggerSolarStorm?.();
         });
       } else {
         btn.title = `${action.label}（${action.stageTag}）`;
