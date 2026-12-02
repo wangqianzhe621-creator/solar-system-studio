@@ -21,6 +21,8 @@ interface MarsCrater {
   depth: number;
 }
 
+export const MARS_SUNSET_PASS_DIR = { x: -0.9765, z: -0.2155 } as const;
+
 const MARS_CRATERS: readonly MarsCrater[] = [
   { x: -24, z: -22, radius: 14, depth: 3.4 },
   { x: 34, z: -30, radius: 18, depth: 4.2 },
@@ -89,16 +91,17 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
 }
 
 /**
- * Deterministic analytical Mars terrain heightfield (Jezerocrater-inspired basin + craters + distant Olympus ridge).
+ * Deterministic analytical Mars terrain heightfield (Jezero-inspired basin + craters + western V-canyon pass + distant Olympus ridge).
  */
 export function getMarsTerrainHeight(x: number, z: number): number {
   const r = Math.hypot(x, z);
 
-  // Macro rolling terrain + rocky ridges + wind-carved sand ripples
+  // Macro rolling terrain + rocky ridges + wind-carved asymmetric dunes
   const macro = (fbm3D(x * 0.018 + 2.3, 1.4, z * 0.018 - 1.7, 4) - 0.5) * 9.5;
   const ridge = (ridged3D(x * 0.032 - 4.1, 0.7, z * 0.032 + 3.2, 3) - 0.35) * 6.4;
   const rippleWarp = fbm3D(x * 0.06, 2.1, z * 0.06, 2) * 3.0;
-  const dunes = Math.sin(x * 0.36 + z * 0.19 + rippleWarp) * 0.24;
+  const dunePhase = x * 0.34 + z * 0.17 + rippleWarp;
+  const dunes = (Math.sin(dunePhase) + 0.34 * Math.sin(dunePhase * 2.0 + 0.7)) * 0.22;
 
   let h = macro + ridge + dunes;
 
@@ -122,17 +125,44 @@ export function getMarsTerrainHeight(x: number, z: number): number {
   const landingFlatten = smoothstep(5.5, 16.5, r);
   h *= 0.22 + 0.78 * landingFlatten;
 
-  // Distant canyon mesas & Olympus shield silhouette around outer horizon
-  if (r > 72) {
-    const rimFactor = smoothstep(72, 152, r);
-    const mesaNoise = ridged3D(x * 0.022 + 5.1, 3.3, z * 0.022 - 2.4, 3);
-    h += rimFactor * (10.0 + mesaNoise * 22.0);
+  // Sculpted Western Blue Sunset Canyon Pass + terraced canyon walls & Olympus shield silhouette
+  const along = x * MARS_SUNSET_PASS_DIR.x + z * MARS_SUNSET_PASS_DIR.z;
+  const across = Math.abs(-x * MARS_SUNSET_PASS_DIR.z + z * MARS_SUNSET_PASS_DIR.x);
+  const mesaNoise = ridged3D(x * 0.022 + 5.1, 3.3, z * 0.022 - 2.4, 3);
+  const angRatio = along > 18 ? across / Math.max(18, along) : 99;
+
+  if (r > 56) {
+    const rimFactor = smoothstep(56, 148, r);
+    const rawMesa = 12.0 + mesaNoise * 22.0;
+    const terracedMesa = rawMesa + Math.sin(rawMesa * 0.95) * 0.55;
+
+    let notchSuppression = 1.0;
+    if (along > 18 && angRatio < 0.32) {
+      notchSuppression = 1.0 - (1.0 - smoothstep(0.08, 0.25, angRatio)) * 0.92;
+    }
+    h += rimFactor * terracedMesa * notchSuppression;
 
     // Towering Olympus Mons shield silhouette in the northeast (+X, +Z)
     const olympusDir = Math.max(0, (x * 0.72 + z * 0.69) / Math.max(1, r));
-    if (olympusDir > 0.65 && r > 98) {
-      const shield = Math.pow((olympusDir - 0.65) / 0.35, 1.8) * smoothstep(98, 156, r);
+    if (olympusDir > 0.65 && r > 96) {
+      const shield = Math.pow((olympusDir - 0.65) / 0.35, 1.8) * smoothstep(96, 156, r);
       h += shield * 28.0;
+    }
+  }
+
+  // Flanking NW & SW stepped canyon walls + mid-ground layered spurs around the sunset V-pass
+  if (along > 18 && angRatio >= 0.16 && angRatio < 0.72) {
+    const wallBump =
+      Math.exp(-Math.pow((angRatio - 0.36) / 0.16, 2)) *
+      smoothstep(48, 132, r) *
+      (15.0 + mesaNoise * 13.0);
+    const terracedWall = wallBump + Math.sin(wallBump * 0.9) * 0.5;
+    h += terracedWall;
+
+    if (r >= 50 && r <= 104 && angRatio > 0.24 && angRatio < 0.55) {
+      const spurMask = smoothstep(50, 68, r) * (1 - smoothstep(84, 104, r));
+      const angMask = smoothstep(0.24, 0.34, angRatio) * (1 - smoothstep(0.45, 0.55, angRatio));
+      h += spurMask * angMask * (4.0 + mesaNoise * 4.5);
     }
   }
 
