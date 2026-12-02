@@ -1,10 +1,11 @@
 import { SKY_SWAP_BODIES, type SkySwapBodyId } from '../data/skySwapData';
-import type { SkySwapSnapshot } from '../scenes/SkySwapScene';
+import type { SkySwapPreset, SkySwapSnapshot } from '../scenes/SkySwapScene';
 
 export interface SkySwapPanelCallbacks {
   onSelectBody: (id: SkySwapBodyId) => void;
   onPhaseChange: (deg: number) => void;
   onElevationChange: (deg: number) => void;
+  onPreset?: (preset: SkySwapPreset) => void;
   onReturnOverview: () => void;
 }
 
@@ -18,6 +19,8 @@ export class SkySwapPanel {
   private readonly phaseValueEl: HTMLElement;
   private readonly elevSlider: HTMLInputElement;
   private readonly elevValueEl: HTMLElement;
+  private readonly presetRiseBtn: HTMLButtonElement;
+  private readonly presetVistaBtn: HTMLButtonElement;
   private readonly returnBtn: HTMLButtonElement;
 
   private readonly titleCnEl: HTMLElement;
@@ -47,6 +50,8 @@ export class SkySwapPanel {
     this.phaseValueEl = document.getElementById('skyswap-phase-value')!;
     this.elevSlider = document.getElementById('skyswap-elev-slider') as HTMLInputElement;
     this.elevValueEl = document.getElementById('skyswap-elev-value')!;
+    this.presetRiseBtn = document.getElementById('btn-skyswap-preset-rise') as HTMLButtonElement;
+    this.presetVistaBtn = document.getElementById('btn-skyswap-preset-vista') as HTMLButtonElement;
     this.returnBtn = document.getElementById('btn-skyswap-return') as HTMLButtonElement;
 
     this.titleCnEl = document.getElementById('skyswap-body-cn')!;
@@ -64,6 +69,8 @@ export class SkySwapPanel {
     this.buildBodyButtons();
     this.phaseSlider.addEventListener('input', this.handlePhaseInput);
     this.elevSlider.addEventListener('input', this.handleElevInput);
+    this.presetRiseBtn.addEventListener('click', this.handlePresetRise);
+    this.presetVistaBtn.addEventListener('click', this.handlePresetVista);
     this.returnBtn.addEventListener('click', this.handleReturnClick);
   }
 
@@ -94,6 +101,14 @@ export class SkySwapPanel {
     const val = parseFloat((e.target as HTMLInputElement).value);
     this.elevValueEl.textContent = `${val.toFixed(0)}°`;
     this.callbacks.onElevationChange(val);
+  };
+
+  private readonly handlePresetRise = (): void => {
+    this.callbacks.onPreset?.('horizonRise');
+  };
+
+  private readonly handlePresetVista = (): void => {
+    this.callbacks.onPreset?.('zenithVista');
   };
 
   private readonly handleReturnClick = (): void => {
@@ -145,6 +160,8 @@ export class SkySwapPanel {
   dispose(): void {
     this.phaseSlider.removeEventListener('input', this.handlePhaseInput);
     this.elevSlider.removeEventListener('input', this.handleElevInput);
+    this.presetRiseBtn.removeEventListener('click', this.handlePresetRise);
+    this.presetVistaBtn.removeEventListener('click', this.handlePresetVista);
     this.returnBtn.removeEventListener('click', this.handleReturnClick);
   }
 }

@@ -24,6 +24,8 @@ export interface SkySwapBodySpec {
   rotationRate: number;
   color: string;
   glowColor: string;
+  limbAtmoColor: string;
+  limbAtmoStrength: number;
   roughness: number;
   hasRings?: boolean;
   ringInnerFactor?: number;
@@ -45,6 +47,8 @@ export const SKY_SWAP_BODIES: readonly SkySwapBodySpec[] = [
     rotationRate: 0.004,
     color: '#cbd5e1',
     glowColor: '#d8e2ef',
+    limbAtmoColor: '#cbd5e1',
+    limbAtmoStrength: 0.0,
     roughness: 0.94,
     rocheLimitKm: 18470,
     rocheStatus: '安全轨道 · 远超洛希极限',
@@ -63,6 +67,8 @@ export const SKY_SWAP_BODIES: readonly SkySwapBodySpec[] = [
     rotationRate: 0.015,
     color: '#ea7a52',
     glowColor: '#f59f72',
+    limbAtmoColor: '#d97748',
+    limbAtmoStrength: 0.22,
     roughness: 0.9,
     rocheLimitKm: 16200,
     rocheStatus: '安全轨道 · 潮汐略强于月球',
@@ -80,6 +86,8 @@ export const SKY_SWAP_BODIES: readonly SkySwapBodySpec[] = [
     rotationRate: -0.005,
     color: '#f5d28c',
     glowColor: '#ffe3a8',
+    limbAtmoColor: '#ffe4ad',
+    limbAtmoStrength: 0.38,
     roughness: 0.8,
     rocheLimitKm: 18600,
     rocheStatus: '双行星系统 · 强烈全球大潮',
@@ -97,6 +105,8 @@ export const SKY_SWAP_BODIES: readonly SkySwapBodySpec[] = [
     rotationRate: 0.024,
     color: '#5b8cff',
     glowColor: '#7ca8ff',
+    limbAtmoColor: '#4d8eff',
+    limbAtmoStrength: 0.42,
     roughness: 0.75,
     rocheLimitKm: 98000,
     rocheStatus: '主从反转 · 地球沦为其卫星',
@@ -111,10 +121,12 @@ export const SKY_SWAP_BODIES: readonly SkySwapBodySpec[] = [
     textureSlot: 'uranus',
     diameterKm: 50724,
     tiltDeg: 97.77,
-    ringPitchDeg: 12,
+    ringPitchDeg: 16,
     rotationRate: -0.022,
     color: '#7dd3fc',
     glowColor: '#a5f3fc',
+    limbAtmoColor: '#8be9fd',
+    limbAtmoStrength: 0.38,
     roughness: 0.74,
     hasRings: true,
     ringInnerFactor: 1.48,
@@ -132,10 +144,12 @@ export const SKY_SWAP_BODIES: readonly SkySwapBodySpec[] = [
     textureSlot: 'saturn',
     diameterKm: 116460,
     tiltDeg: 26.73,
-    ringPitchDeg: 18,
+    ringPitchDeg: 26,
     rotationRate: 0.032,
     color: '#ebd29c',
     glowColor: '#f5dfa6',
+    limbAtmoColor: '#f3d9a4',
+    limbAtmoStrength: 0.26,
     roughness: 0.78,
     hasRings: true,
     ringInnerFactor: 1.28,
@@ -156,6 +170,8 @@ export const SKY_SWAP_BODIES: readonly SkySwapBodySpec[] = [
     rotationRate: 0.038,
     color: '#e2a876',
     glowColor: '#f4c08d',
+    limbAtmoColor: '#e6b280',
+    limbAtmoStrength: 0.28,
     roughness: 0.76,
     rocheLimitKm: 175000,
     rocheStatus: '高危潮汐 · 比木卫一更靠近木星',

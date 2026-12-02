@@ -249,6 +249,12 @@ async function bootstrap(): Promise<void> {
         active.setElevationDeg(deg);
       }
     },
+    onPreset: (preset) => {
+      const active = sceneManager.getActiveScene();
+      if (active instanceof SkySwapScene) {
+        active.applyViewPreset(preset);
+      }
+    },
     onReturnOverview: () => {
       void enterOverviewScene();
     },
