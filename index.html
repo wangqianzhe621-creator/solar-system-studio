@@ -68,7 +68,7 @@
               -- FPS · 均衡
             </span>
           </div>
-          <p class="text-[11px] text-slate-400 mt-1 hidden sm:block">
+          <p id="overview-shortcut-hint" class="text-[11px] text-slate-400 mt-1 hidden sm:block">
             拖拽旋转 · 滚轮缩放 · 点击天体追踪 ·
             <kbd class="px-1 py-0.5 bg-slate-800/80 rounded text-[10px] text-slate-300">Space</kbd>
             暂停 ·
@@ -78,6 +78,149 @@
         </div>
       </div>
     </header>
+
+    <!-- Stage 2: Top Interior Cutaway Controls -->
+    <div
+      id="interior-toolbar"
+      class="hud-element hidden fixed top-[4.25rem] left-4 z-20 max-w-[calc(100vw-2rem)] sm:max-w-[calc(100vw-22.5rem)] glass-panel rounded-2xl px-4 py-2.5 flex flex-wrap items-center gap-3.5"
+    >
+      <div class="flex items-center gap-2">
+        <span class="text-[11px] text-slate-300 font-medium whitespace-nowrap">剖切角度</span>
+        <input
+          id="cut-angle-slider"
+          type="range"
+          min="0"
+          max="120"
+          step="1"
+          value="90"
+          class="w-24 sm:w-28"
+        />
+        <span id="cut-angle-value" class="font-display text-[11px] text-sky-300 w-9 text-right">
+          90°
+        </span>
+      </div>
+
+      <div class="h-4 w-px bg-slate-700/70 hidden sm:block"></div>
+
+      <div class="flex items-center gap-2">
+        <span class="text-[11px] text-slate-300 font-medium whitespace-nowrap">层级爆炸</span>
+        <input
+          id="explode-slider"
+          type="range"
+          min="0"
+          max="100"
+          step="1"
+          value="0"
+          class="w-20 sm:w-24"
+        />
+        <span id="explode-value" class="font-display text-[11px] text-amber-300 w-9 text-right">
+          0%
+        </span>
+      </div>
+
+      <button
+        id="btn-return-orbit"
+        type="button"
+        class="px-3 py-1.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/40 text-[11px] font-medium text-sky-300 transition flex items-center gap-1.5 cursor-pointer"
+      >
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            d="M10 19l-7-7m0 0l7-7m-7 7h18"
+          />
+        </svg>
+        返回轨道视图
+      </button>
+    </div>
+
+    <!-- Stage 2: Right-Side Interior Layer Telemetry Panel -->
+    <aside
+      id="interior-telemetry-panel"
+      class="hud-element hidden fixed top-4 right-4 z-20 w-[calc(100vw-2rem)] sm:w-80 max-h-[calc(100vh-7rem)] overflow-y-auto glass-panel rounded-2xl p-5"
+    >
+      <div class="border-b border-slate-700/50 pb-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 id="interior-planet-cn" class="text-lg font-bold text-white tracking-wide">地球</h2>
+            <p
+              id="interior-planet-en"
+              class="font-display text-[11px] tracking-widest text-sky-400 uppercase"
+            >
+              EARTH // INTERIOR
+            </p>
+          </div>
+          <span class="text-[10px] px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
+            3D 内部剖面
+          </span>
+        </div>
+        <p id="interior-planet-subtitle" class="text-[11px] text-slate-400 mt-1.5"></p>
+      </div>
+
+      <!-- Interactive Layer Stack (Outermost -> Core) -->
+      <div class="mt-3.5">
+        <div class="flex items-center justify-between text-[11px] text-slate-400 mb-2">
+          <span class="font-semibold text-slate-300">圈层结构探测</span>
+          <span>点击或悬停高亮</span>
+        </div>
+        <div id="interior-layer-list" class="flex flex-col gap-1.5"></div>
+      </div>
+
+      <!-- Active Layer Detailed Telemetry -->
+      <div class="mt-4 pt-3.5 border-t border-slate-700/50">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span id="interior-layer-dot" class="w-2.5 h-2.5 rounded-full shrink-0"></span>
+            <h3 id="interior-layer-name" class="text-sm font-bold text-white">固态铁镍内核</h3>
+          </div>
+          <span
+            id="interior-layer-state"
+            class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-400/30"
+          >
+            固态
+          </span>
+        </div>
+        <p id="interior-layer-en" class="font-display text-[10px] tracking-wider text-slate-400 mt-0.5"></p>
+
+        <div class="grid grid-cols-2 gap-2 mt-3">
+          <div class="bg-slate-900/60 rounded-xl p-2 border border-slate-800/80">
+            <div class="text-[10px] text-slate-400">深度范围</div>
+            <div id="interior-layer-depth" class="text-[11px] font-semibold text-slate-100 mt-0.5"></div>
+          </div>
+          <div class="bg-slate-900/60 rounded-xl p-2 border border-slate-800/80">
+            <div class="text-[10px] text-slate-400">估计温度</div>
+            <div id="interior-layer-temp" class="text-[11px] font-semibold text-amber-300 mt-0.5"></div>
+          </div>
+          <div class="bg-slate-900/60 rounded-xl p-2 border border-slate-800/80">
+            <div class="text-[10px] text-slate-400">估计压力</div>
+            <div id="interior-layer-pressure" class="text-[11px] font-semibold text-sky-300 mt-0.5"></div>
+          </div>
+          <div class="bg-slate-900/60 rounded-xl p-2 border border-slate-800/80">
+            <div class="text-[10px] text-slate-400">半径占比</div>
+            <div id="interior-layer-span" class="text-[11px] font-semibold text-slate-100 mt-0.5"></div>
+          </div>
+        </div>
+
+        <div class="mt-3">
+          <div class="text-[10px] text-slate-400 mb-1.5">主要物质成分</div>
+          <div id="interior-layer-comp" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <p id="interior-layer-desc" class="text-xs leading-relaxed text-slate-300/90 mt-3"></p>
+      </div>
+    </aside>
+
+    <!-- Stage 2: Bottom Quick Body Switcher -->
+    <div
+      id="interior-bottom-bar"
+      class="hud-element hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-20 w-[calc(100vw-1.5rem)] max-w-xl glass-panel rounded-2xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2"
+    >
+      <div id="interior-body-nav" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar"></div>
+      <span class="text-[11px] text-slate-400 hidden sm:inline">
+        拖拽 360° 观察 · <kbd class="px-1 py-0.5 bg-slate-800/80 rounded text-[10px] text-slate-300">Esc</kbd> 返回轨道
+      </span>
+    </div>
 
     <!-- Right-Side Celestial Info Card -->
     <aside

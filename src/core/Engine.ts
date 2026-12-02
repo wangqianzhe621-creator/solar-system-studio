@@ -15,6 +15,8 @@ export interface EngineStats {
   fps: number;
   dpr: number;
   tier: QualityTier;
+  geometries: number;
+  textures: number;
 }
 
 export interface EngineCallbacks {
@@ -247,6 +249,8 @@ export class Engine {
       fps: this.currentFps,
       dpr,
       tier: config.tier,
+      geometries: this.renderer.info.memory.geometries,
+      textures: this.renderer.info.memory.textures,
     });
   }
 
@@ -332,6 +336,8 @@ export class Engine {
         fps: this.currentFps,
         dpr: this.qualityManager.getEffectiveDpr(),
         tier: this.qualityManager.getTier(),
+        geometries: this.renderer.info.memory.geometries,
+        textures: this.renderer.info.memory.textures,
       });
     }
   };

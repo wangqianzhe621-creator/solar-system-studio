@@ -3,9 +3,12 @@ import type { EngineStats } from '../core/Engine';
 import { QUALITY_CONFIGS, type QualityManager, type QualityTier } from '../core/QualityManager';
 import type { OverviewSettingsSnapshot } from '../scenes/SolarOverviewScene';
 
+import type { SceneId } from '../scenes/BaseScene';
+
 export interface HudCallbacks {
   onSelectBody: (id: string) => void;
   onResetOverview: () => void;
+  onEscape?: () => void;
   onSettingsChange: (settings: OverviewSettingsSnapshot) => void;
 }
 
@@ -14,6 +17,8 @@ export class HudController {
   private readonly callbacks: HudCallbacks;
 
   private readonly perfBadge: HTMLElement;
+  private readonly shortcutHint: HTMLElement;
+  private readonly labelsLayer: HTMLElement;
   private readonly planetNav: HTMLElement;
   private readonly overviewDock: HTMLElement;
   private readonly btnPlayPause: HTMLButtonElement;
@@ -38,6 +43,8 @@ export class HudController {
   private readonly navButtons = new Map<string, HTMLButtonElement>();
   private readonly unsubscribeQuality: () => void;
 
+  private currentSceneMode: SceneId = 'overview';
+
   private state: OverviewSettingsSnapshot = {
     isPlaying: true,
     speedMultiplier: 1.0,
@@ -51,6 +58,8 @@ export class HudController {
     this.callbacks = callbacks;
 
     this.perfBadge = document.getElementById('perf-badge')!;
+    this.shortcutHint = document.getElementById('overview-shortcut-hint')!;
+    this.labelsLayer = document.getElementById('labels-layer')!;
     this.planetNav = document.getElementById('planet-nav')!;
     this.overviewDock = document.getElementById('overview-dock')!;
     this.btnPlayPause = document.getElementById('btn-play-pause') as HTMLButtonElement;
@@ -195,11 +204,14 @@ export class HudController {
       return;
     }
     if (e.code === 'Space') {
+      if (this.currentSceneMode !== 'overview') return;
       e.preventDefault();
       this.togglePlay();
     } else if (e.code === 'Escape') {
       if (document.body.classList.contains('pure-mode')) {
         document.body.classList.remove('pure-mode');
+      } else if (this.callbacks.onEscape) {
+        this.callbacks.onEscape();
       } else {
         this.callbacks.onResetOverview();
       }
@@ -219,6 +231,14 @@ export class HudController {
     });
   }
 
+  setSceneMode(mode: SceneId): void {
+    this.currentSceneMode = mode;
+    const isOverview = mode === 'overview';
+    this.overviewDock.classList.toggle('hidden', !isOverview);
+    this.shortcutHint.classList.toggle('hidden', !isOverview);
+    this.labelsLayer.style.display = isOverview && this.state.showLabels ? 'block' : 'none';
+  }
+
   setOverviewDockVisible(visible: boolean): void {
     this.overviewDock.classList.toggle('hidden', !visible);
   }
@@ -226,6 +246,8 @@ export class HudController {
   updateStats(stats: EngineStats): void {
     const label = QUALITY_CONFIGS[stats.tier].label;
     this.perfBadge.textContent = `${stats.fps} FPS · ${stats.dpr.toFixed(1)}x · ${label}`;
+    this.perfBadge.dataset.geometries = String(stats.geometries);
+    this.perfBadge.dataset.textures = String(stats.textures);
   }
 
   showRenderNotice(title: string, msg: string): void {

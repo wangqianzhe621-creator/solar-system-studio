@@ -3,9 +3,11 @@ import { AssetLoader } from './core/AssetLoader';
 import { Engine } from './core/Engine';
 import { QualityManager } from './core/QualityManager';
 import { SceneManager } from './core/SceneManager';
+import { InteriorCutawayScene } from './scenes/InteriorCutawayScene';
 import { SolarOverviewScene } from './scenes/SolarOverviewScene';
 import { HudController } from './ui/HudController';
 import { InfoCard } from './ui/InfoCard';
+import { TelemetryPanel } from './ui/TelemetryPanel';
 
 async function bootstrap(): Promise<void> {
   const container = document.getElementById('canvas-container')!;
@@ -22,6 +24,7 @@ async function bootstrap(): Promise<void> {
 
   let sceneManager!: SceneManager;
   let hud!: HudController;
+  let telemetryPanel!: TelemetryPanel;
 
   const engine = new Engine(container, qualityManager, {
     onFrame: (dt, elapsed) => {
@@ -49,6 +52,61 @@ async function bootstrap(): Promise<void> {
         active.resetOverview();
       }
     },
+    onEnterInterior: (bodyId) => {
+      void enterInteriorScene(bodyId);
+    },
+  });
+
+  const enterOverviewScene = async (bodyId?: string): Promise<void> => {
+    telemetryPanel.setVisible(false);
+    hud.setSceneMode('overview');
+    await sceneManager.switchTo('overview', bodyId ? { bodyId } : undefined);
+  };
+
+  const enterInteriorScene = async (bodyId: string): Promise<void> => {
+    infoCard.hide();
+    hud.setSceneMode('interior');
+    telemetryPanel.setVisible(true);
+    await sceneManager.switchTo('interior', { bodyId });
+  };
+
+  telemetryPanel = new TelemetryPanel({
+    onCutAngleChange: (deg) => {
+      const active = sceneManager.getActiveScene();
+      if (active instanceof InteriorCutawayScene) {
+        active.setCutAngleDeg(deg);
+      }
+    },
+    onExplodeChange: (percent) => {
+      const active = sceneManager.getActiveScene();
+      if (active instanceof InteriorCutawayScene) {
+        active.setExplodePercent(percent);
+      }
+    },
+    onLayerSelect: (layerId) => {
+      const active = sceneManager.getActiveScene();
+      if (active instanceof InteriorCutawayScene) {
+        active.selectLayerById(layerId);
+      }
+    },
+    onLayerHover: (layerId) => {
+      const active = sceneManager.getActiveScene();
+      if (active instanceof InteriorCutawayScene) {
+        active.setExternalHover(layerId);
+      }
+    },
+    onSwitchBody: (bodyId) => {
+      const active = sceneManager.getActiveScene();
+      if (active instanceof InteriorCutawayScene && active.getBodyId() === bodyId) {
+        return;
+      }
+      void enterInteriorScene(bodyId);
+    },
+    onReturnOrbit: () => {
+      const active = sceneManager.getActiveScene();
+      const bodyId = active instanceof InteriorCutawayScene ? active.getBodyId() : undefined;
+      void enterOverviewScene(bodyId);
+    },
   });
 
   hud = new HudController(qualityManager, {
@@ -61,6 +119,14 @@ async function bootstrap(): Promise<void> {
     onResetOverview: () => {
       const active = sceneManager.getActiveScene();
       if (active instanceof SolarOverviewScene) {
+        active.resetOverview();
+      }
+    },
+    onEscape: () => {
+      const active = sceneManager.getActiveScene();
+      if (active instanceof InteriorCutawayScene) {
+        void enterOverviewScene(active.getBodyId());
+      } else if (active instanceof SolarOverviewScene) {
         active.resetOverview();
       }
     },
@@ -88,6 +154,23 @@ async function bootstrap(): Promise<void> {
     });
   });
 
+  sceneManager.register('interior', () => {
+    return new InteriorCutawayScene({
+      onSpecLoaded: (spec, initialLayer) => {
+        telemetryPanel.loadSpec(spec, initialLayer);
+      },
+      onLayerHover: (layer) => {
+        telemetryPanel.setHoveredLayer(layer);
+      },
+      onLayerSelect: (layer) => {
+        telemetryPanel.setSelectedLayer(layer);
+      },
+      onCutAngleSync: (deg) => {
+        telemetryPanel.syncCutAngleFromScene(deg);
+      },
+    });
+  });
+
   const maxAniso = Math.min(
     engine.getHardwareMaxAnisotropy(),
     qualityManager.getConfig().anisotropy,
@@ -107,6 +190,7 @@ async function bootstrap(): Promise<void> {
 
   loadingDetail.textContent = `资源就绪（实测贴图 ${summary.loadedFromDisk} 张 · 程序兜底 ${summary.generatedProcedurally} 张）`;
 
+  hud.setSceneMode('overview');
   await sceneManager.switchTo('overview');
   engine.start();
 
