@@ -9,7 +9,9 @@ import {
   type InteriorLayerData,
   type PlanetInteriorSpec,
 } from '../data/interiorData';
+import { MARS_SCIENCE_SITES, type MarsScienceSite } from '../data/marsSurfaceData';
 import type { DiveMotionMode } from '../scenes/GasGiantDiveScene';
+import type { MarsCameraMode, MarsTelemetrySnapshot } from '../scenes/MarsSurfaceScene';
 
 export interface TelemetryPanelCallbacks {
   onCutAngleChange: (deg: number) => void;
@@ -513,5 +515,266 @@ export class DiveTelemetryController {
     this.depthSlider.removeEventListener('input', this.handleDepthInput);
     this.depthSlider.removeEventListener('pointerup', this.handleDepthEnd);
     this.emergencyBtn.removeEventListener('click', this.handleEmergency);
+  }
+}
+
+export interface MarsTelemetryCallbacks {
+  onCameraModeChange: (mode: MarsCameraMode) => void;
+  onTimeChange: (hours: number) => void;
+  onBlueSunsetPreset: () => void;
+  onSelectSite: (siteId: string) => void;
+  onLaunchOrbit: () => void;
+}
+
+function formatMarsSolTime(hours: number): string {
+  const hNorm = ((hours % 24) + 24) % 24;
+  const hh = Math.floor(hNorm);
+  const mm = Math.floor((hNorm - hh) * 60);
+  return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} Sol`;
+}
+
+function getCardinalCn(deg: number): { code: string; label: string } {
+  const dirs = [
+    { code: 'N', label: '正北' },
+    { code: 'NE', label: '东北' },
+    { code: 'E', label: '正东' },
+    { code: 'SE', label: '东南' },
+    { code: 'S', label: '正南' },
+    { code: 'SW', label: '西南' },
+    { code: 'W', label: '正西' },
+    { code: 'NW', label: '西北' },
+  ];
+  const idx = Math.round((((deg % 360) + 360) % 360) / 45) % 8;
+  return dirs[idx];
+}
+
+export class MarsTelemetryController {
+  private readonly toolbarEl: HTMLElement;
+  private readonly panelEl: HTMLElement;
+  private readonly bottomHintEl: HTMLElement;
+
+  private readonly camRoverBtn: HTMLButtonElement;
+  private readonly camFreeBtn: HTMLButtonElement;
+  private readonly timeSlider: HTMLInputElement;
+  private readonly timeValueEl: HTMLElement;
+  private readonly blueSunsetBtn: HTMLButtonElement;
+  private readonly launchBtn: HTMLButtonElement;
+
+  private readonly statusBadgeEl: HTMLElement;
+  private readonly compassHeadingEl: HTMLElement;
+  private readonly compassCardinalEl: HTMLElement;
+  private readonly altLabelEl: HTMLElement;
+  private readonly readoutAltEl: HTMLElement;
+  private readonly readoutSlopeEl: HTMLElement;
+  private readonly readoutSpeedEl: HTMLElement;
+  private readonly readoutTimeEl: HTMLElement;
+
+  private readonly sitesListEl: HTMLElement;
+  private readonly siteCardEl: HTMLElement;
+  private readonly siteTitleEl: HTMLElement;
+  private readonly siteEnEl: HTMLElement;
+  private readonly siteCoordsEl: HTMLElement;
+  private readonly siteMineralsEl: HTMLElement;
+  private readonly siteDescEl: HTMLElement;
+
+  private readonly callbacks: MarsTelemetryCallbacks;
+  private readonly siteButtons = new Map<string, HTMLButtonElement>();
+  private isTimeDragging = false;
+  private activeSiteId: string | null = null;
+
+  constructor(callbacks: MarsTelemetryCallbacks) {
+    this.callbacks = callbacks;
+
+    this.toolbarEl = document.getElementById('mars-toolbar')!;
+    this.panelEl = document.getElementById('mars-telemetry-panel')!;
+    this.bottomHintEl = document.getElementById('mars-bottom-hint')!;
+
+    this.camRoverBtn = document.getElementById('mars-cam-rover') as HTMLButtonElement;
+    this.camFreeBtn = document.getElementById('mars-cam-free') as HTMLButtonElement;
+    this.timeSlider = document.getElementById('mars-time-slider') as HTMLInputElement;
+    this.timeValueEl = document.getElementById('mars-time-value')!;
+    this.blueSunsetBtn = document.getElementById('btn-mars-blue-sunset') as HTMLButtonElement;
+    this.launchBtn = document.getElementById('btn-mars-launch') as HTMLButtonElement;
+
+    this.statusBadgeEl = document.getElementById('mars-status-badge')!;
+    this.compassHeadingEl = document.getElementById('mars-compass-heading')!;
+    this.compassCardinalEl = document.getElementById('mars-compass-cardinal')!;
+    this.altLabelEl = document.getElementById('mars-alt-label')!;
+    this.readoutAltEl = document.getElementById('mars-readout-alt')!;
+    this.readoutSlopeEl = document.getElementById('mars-readout-slope')!;
+    this.readoutSpeedEl = document.getElementById('mars-readout-speed')!;
+    this.readoutTimeEl = document.getElementById('mars-readout-time')!;
+
+    this.sitesListEl = document.getElementById('mars-sites-list')!;
+    this.siteCardEl = document.getElementById('mars-site-card')!;
+    this.siteTitleEl = document.getElementById('mars-site-title')!;
+    this.siteEnEl = document.getElementById('mars-site-en')!;
+    this.siteCoordsEl = document.getElementById('mars-site-coords')!;
+    this.siteMineralsEl = document.getElementById('mars-site-minerals')!;
+    this.siteDescEl = document.getElementById('mars-site-desc')!;
+
+    this.buildSitesList();
+    this.bindEvents();
+  }
+
+  private buildSitesList(): void {
+    this.sitesListEl.innerHTML = '';
+    this.siteButtons.clear();
+    for (const site of MARS_SCIENCE_SITES) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.dataset.marsSite = site.id;
+      btn.className =
+        'w-full px-3 py-2 rounded-xl border border-slate-800/80 bg-slate-900/55 hover:bg-slate-800/75 text-left transition flex items-center justify-between gap-2 cursor-pointer';
+      btn.innerHTML = `
+        <span class="flex items-center gap-2 min-w-0">
+          <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${site.color}"></span>
+          <span class="text-xs font-medium text-slate-200 truncate">${site.nameCn}</span>
+        </span>
+        <span data-site-dist="${site.id}" class="font-display text-[10px] text-slate-400 shrink-0">-- m</span>
+      `;
+      btn.addEventListener('click', () => this.callbacks.onSelectSite(site.id));
+      this.sitesListEl.appendChild(btn);
+      this.siteButtons.set(site.id, btn);
+    }
+  }
+
+  private bindEvents(): void {
+    this.camRoverBtn.addEventListener('click', this.handleCamRover);
+    this.camFreeBtn.addEventListener('click', this.handleCamFree);
+    this.timeSlider.addEventListener('pointerdown', this.handleTimeStart);
+    this.timeSlider.addEventListener('input', this.handleTimeInput);
+    this.timeSlider.addEventListener('pointerup', this.handleTimeEnd);
+    this.blueSunsetBtn.addEventListener('click', this.handleBlueSunset);
+    this.launchBtn.addEventListener('click', this.handleLaunch);
+  }
+
+  private readonly handleCamRover = (): void => {
+    this.callbacks.onCameraModeChange('rover');
+  };
+
+  private readonly handleCamFree = (): void => {
+    this.callbacks.onCameraModeChange('free');
+  };
+
+  private readonly handleTimeStart = (): void => {
+    this.isTimeDragging = true;
+  };
+
+  private readonly handleTimeInput = (e: Event): void => {
+    this.isTimeDragging = true;
+    const h = parseFloat((e.target as HTMLInputElement).value);
+    this.timeValueEl.textContent = formatMarsSolTime(h);
+    this.callbacks.onTimeChange(h);
+  };
+
+  private readonly handleTimeEnd = (): void => {
+    this.isTimeDragging = false;
+  };
+
+  private readonly handleBlueSunset = (): void => {
+    this.timeSlider.value = '18.12';
+    this.timeValueEl.textContent = formatMarsSolTime(18.12);
+    this.callbacks.onBlueSunsetPreset();
+  };
+
+  private readonly handleLaunch = (): void => {
+    this.callbacks.onLaunchOrbit();
+  };
+
+  setVisible(visible: boolean): void {
+    this.toolbarEl.classList.toggle('hidden', !visible);
+    this.panelEl.classList.toggle('hidden', !visible);
+    this.bottomHintEl.classList.toggle('hidden', !visible);
+    if (!visible) {
+      this.activeSiteId = null;
+      this.siteCardEl.classList.add('hidden');
+    }
+  }
+
+  showSite(site: MarsScienceSite): void {
+    this.activeSiteId = site.id;
+    this.siteTitleEl.textContent = site.nameCn;
+    this.siteEnEl.textContent = `${site.nameEn} · ${site.category}`;
+    this.siteCoordsEl.textContent = site.coordsLabel;
+    this.siteDescEl.textContent = site.description;
+
+    this.siteMineralsEl.innerHTML = '';
+    for (const mineral of site.minerals) {
+      const tag = document.createElement('span');
+      tag.className =
+        'text-[10px] px-2 py-0.5 rounded-full bg-slate-800/90 text-slate-200 border border-slate-700/70';
+      tag.textContent = mineral;
+      this.siteMineralsEl.appendChild(tag);
+    }
+
+    this.siteCardEl.classList.remove('hidden');
+  }
+
+  update(snapshot: MarsTelemetrySnapshot): void {
+    const roverActive = snapshot.cameraMode === 'rover';
+    this.camRoverBtn.classList.toggle('bg-sky-500/25', roverActive);
+    this.camRoverBtn.classList.toggle('text-sky-300', roverActive);
+    this.camRoverBtn.classList.toggle('text-slate-300', !roverActive);
+
+    this.camFreeBtn.classList.toggle('bg-sky-500/25', !roverActive);
+    this.camFreeBtn.classList.toggle('text-sky-300', !roverActive);
+    this.camFreeBtn.classList.toggle('text-slate-300', roverActive);
+
+    if (snapshot.isLanding) {
+      this.statusBadgeEl.textContent = '降落伞着陆中';
+      this.statusBadgeEl.className =
+        'text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/40 animate-pulse';
+      this.altLabelEl.textContent = '着陆离地高度';
+    } else {
+      this.statusBadgeEl.textContent = '漫游就绪';
+      this.statusBadgeEl.className =
+        'text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/35';
+      this.altLabelEl.textContent = '局部高程';
+    }
+
+    const headingRounded = Math.round(snapshot.headingDeg) % 360;
+    const cardinal = getCardinalCn(headingRounded);
+    this.compassHeadingEl.textContent = `${String(headingRounded).padStart(3, '0')}° ${cardinal.code}`;
+    this.compassCardinalEl.textContent = cardinal.label;
+
+    this.readoutAltEl.textContent = `${snapshot.altitudeMeters.toFixed(1)} m`;
+    this.readoutSlopeEl.textContent = `${snapshot.slopeDeg.toFixed(1)}°`;
+    this.readoutSpeedEl.textContent = `${snapshot.speedKmh.toFixed(1)} km/h`;
+
+    const timeLabel = formatMarsSolTime(snapshot.marsTimeHours);
+    if (!this.isTimeDragging) {
+      this.timeSlider.value = snapshot.marsTimeHours.toFixed(2);
+    }
+    this.timeValueEl.textContent = timeLabel;
+    this.readoutTimeEl.textContent = timeLabel;
+
+    const visitedSet = new Set(snapshot.visitedSites);
+    this.siteButtons.forEach((btn, siteId) => {
+      const isActive = siteId === this.activeSiteId;
+      const isVisited = visitedSet.has(siteId);
+      btn.classList.toggle('bg-sky-500/20', isActive);
+      btn.classList.toggle('border-sky-400/55', isActive);
+      btn.classList.toggle('border-slate-800/80', !isActive);
+      btn.classList.toggle('bg-slate-900/55', !isActive);
+
+      const distEl = btn.querySelector<HTMLElement>(`[data-site-dist="${siteId}"]`);
+      if (distEl) {
+        const dist = snapshot.siteDistances[siteId] ?? 0;
+        distEl.textContent = isVisited ? `✓ ${Math.round(dist)} m` : `${Math.round(dist)} m`;
+        distEl.classList.toggle('text-emerald-300', isVisited);
+        distEl.classList.toggle('text-slate-400', !isVisited);
+      }
+    });
+  }
+
+  dispose(): void {
+    this.camRoverBtn.removeEventListener('click', this.handleCamRover);
+    this.camFreeBtn.removeEventListener('click', this.handleCamFree);
+    this.timeSlider.removeEventListener('pointerdown', this.handleTimeStart);
+    this.timeSlider.removeEventListener('input', this.handleTimeInput);
+    this.timeSlider.removeEventListener('pointerup', this.handleTimeEnd);
+    this.blueSunsetBtn.removeEventListener('click', this.handleBlueSunset);
+    this.launchBtn.removeEventListener('click', this.handleLaunch);
   }
 }

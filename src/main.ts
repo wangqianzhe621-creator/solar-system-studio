@@ -6,10 +6,15 @@ import { SceneManager } from './core/SceneManager';
 import type { DiveBodyId } from './data/atmosphereData';
 import { GasGiantDiveScene } from './scenes/GasGiantDiveScene';
 import { InteriorCutawayScene } from './scenes/InteriorCutawayScene';
+import { MarsSurfaceScene } from './scenes/MarsSurfaceScene';
 import { SolarOverviewScene } from './scenes/SolarOverviewScene';
 import { HudController } from './ui/HudController';
 import { InfoCard } from './ui/InfoCard';
-import { DiveTelemetryController, TelemetryPanel } from './ui/TelemetryPanel';
+import {
+  DiveTelemetryController,
+  MarsTelemetryController,
+  TelemetryPanel,
+} from './ui/TelemetryPanel';
 
 async function bootstrap(): Promise<void> {
   const container = document.getElementById('canvas-container')!;
@@ -28,6 +33,7 @@ async function bootstrap(): Promise<void> {
   let hud!: HudController;
   let telemetryPanel!: TelemetryPanel;
   let divePanel!: DiveTelemetryController;
+  let marsPanel!: MarsTelemetryController;
 
   const engine = new Engine(container, qualityManager, {
     onFrame: (dt, elapsed) => {
@@ -61,11 +67,15 @@ async function bootstrap(): Promise<void> {
     onEnterDive: (bodyId) => {
       void enterDiveScene(bodyId === 'saturn' ? 'saturn' : 'jupiter');
     },
+    onEnterLanding: () => {
+      void enterMarsScene();
+    },
   });
 
   const enterOverviewScene = async (bodyId?: string): Promise<void> => {
     telemetryPanel.setVisible(false);
     divePanel.setVisible(false);
+    marsPanel.setVisible(false);
     hud.setSceneMode('overview');
     await sceneManager.switchTo('overview', bodyId ? { bodyId } : undefined);
   };
@@ -73,6 +83,7 @@ async function bootstrap(): Promise<void> {
   const enterInteriorScene = async (bodyId: string): Promise<void> => {
     infoCard.hide();
     divePanel.setVisible(false);
+    marsPanel.setVisible(false);
     hud.setSceneMode('interior');
     telemetryPanel.setVisible(true);
     await sceneManager.switchTo('interior', { bodyId });
@@ -81,9 +92,19 @@ async function bootstrap(): Promise<void> {
   const enterDiveScene = async (bodyId: DiveBodyId): Promise<void> => {
     infoCard.hide();
     telemetryPanel.setVisible(false);
+    marsPanel.setVisible(false);
     hud.setSceneMode('dive');
     divePanel.setVisible(true);
     await sceneManager.switchTo('dive', { bodyId });
+  };
+
+  const enterMarsScene = async (): Promise<void> => {
+    infoCard.hide();
+    telemetryPanel.setVisible(false);
+    divePanel.setVisible(false);
+    hud.setSceneMode('mars');
+    marsPanel.setVisible(true);
+    await sceneManager.switchTo('mars', { bodyId: 'mars' });
   };
 
   telemetryPanel = new TelemetryPanel({
@@ -152,6 +173,36 @@ async function bootstrap(): Promise<void> {
     },
   });
 
+  marsPanel = new MarsTelemetryController({
+    onCameraModeChange: (mode) => {
+      const active = sceneManager.getActiveScene();
+      if (active instanceof MarsSurfaceScene) {
+        active.setCameraMode(mode);
+      }
+    },
+    onTimeChange: (hours) => {
+      const active = sceneManager.getActiveScene();
+      if (active instanceof MarsSurfaceScene) {
+        active.setMarsTimeHours(hours);
+      }
+    },
+    onBlueSunsetPreset: () => {
+      const active = sceneManager.getActiveScene();
+      if (active instanceof MarsSurfaceScene) {
+        active.triggerBlueSunsetPreset();
+      }
+    },
+    onSelectSite: (siteId) => {
+      const active = sceneManager.getActiveScene();
+      if (active instanceof MarsSurfaceScene) {
+        active.focusScienceSite(siteId);
+      }
+    },
+    onLaunchOrbit: () => {
+      void enterOverviewScene('mars');
+    },
+  });
+
   hud = new HudController(qualityManager, {
     onSelectBody: (id) => {
       const active = sceneManager.getActiveScene();
@@ -171,6 +222,8 @@ async function bootstrap(): Promise<void> {
         void enterOverviewScene(active.getBodyId());
       } else if (active instanceof GasGiantDiveScene) {
         void enterOverviewScene(active.getBodyId());
+      } else if (active instanceof MarsSurfaceScene) {
+        void enterOverviewScene('mars');
       } else if (active instanceof SolarOverviewScene) {
         active.resetOverview();
       }
@@ -220,6 +273,17 @@ async function bootstrap(): Promise<void> {
     return new GasGiantDiveScene({
       onTelemetry: (sample, mode, lightningActive) => {
         divePanel.update(sample, mode, lightningActive);
+      },
+    });
+  });
+
+  sceneManager.register('mars', () => {
+    return new MarsSurfaceScene({
+      onTelemetry: (snapshot) => {
+        marsPanel.update(snapshot);
+      },
+      onSiteActivated: (site) => {
+        marsPanel.showSite(site);
       },
     });
   });
