@@ -7,9 +7,11 @@ import type { DiveBodyId } from './data/atmosphereData';
 import { GasGiantDiveScene } from './scenes/GasGiantDiveScene';
 import { InteriorCutawayScene } from './scenes/InteriorCutawayScene';
 import { MarsSurfaceScene } from './scenes/MarsSurfaceScene';
+import { SkySwapScene } from './scenes/SkySwapScene';
 import { SolarOverviewScene } from './scenes/SolarOverviewScene';
 import { HudController } from './ui/HudController';
 import { InfoCard } from './ui/InfoCard';
+import { SkySwapPanel } from './ui/SkySwapPanel';
 import {
   DiveTelemetryController,
   MarsTelemetryController,
@@ -34,6 +36,7 @@ async function bootstrap(): Promise<void> {
   let telemetryPanel!: TelemetryPanel;
   let divePanel!: DiveTelemetryController;
   let marsPanel!: MarsTelemetryController;
+  let skySwapPanel!: SkySwapPanel;
 
   const engine = new Engine(container, qualityManager, {
     onFrame: (dt, elapsed) => {
@@ -82,6 +85,7 @@ async function bootstrap(): Promise<void> {
     telemetryPanel.setVisible(false);
     divePanel.setVisible(false);
     marsPanel.setVisible(false);
+    skySwapPanel.setVisible(false);
     hud.setSceneMode('overview');
     await sceneManager.switchTo('overview', bodyId ? { bodyId } : undefined);
   };
@@ -90,6 +94,7 @@ async function bootstrap(): Promise<void> {
     infoCard.hide();
     divePanel.setVisible(false);
     marsPanel.setVisible(false);
+    skySwapPanel.setVisible(false);
     hud.setSceneMode('interior');
     telemetryPanel.setVisible(true);
     await sceneManager.switchTo('interior', { bodyId });
@@ -99,6 +104,7 @@ async function bootstrap(): Promise<void> {
     infoCard.hide();
     telemetryPanel.setVisible(false);
     marsPanel.setVisible(false);
+    skySwapPanel.setVisible(false);
     hud.setSceneMode('dive');
     divePanel.setVisible(true);
     await sceneManager.switchTo('dive', { bodyId });
@@ -108,9 +114,24 @@ async function bootstrap(): Promise<void> {
     infoCard.hide();
     telemetryPanel.setVisible(false);
     divePanel.setVisible(false);
+    skySwapPanel.setVisible(false);
     hud.setSceneMode('mars');
     marsPanel.setVisible(true);
     await sceneManager.switchTo('mars', { bodyId: 'mars' });
+  };
+
+  const enterSkySwapScene = async (): Promise<void> => {
+    if (sceneManager.getCurrentSceneId() === 'skyswap') {
+      void enterOverviewScene();
+      return;
+    }
+    infoCard.hide();
+    telemetryPanel.setVisible(false);
+    divePanel.setVisible(false);
+    marsPanel.setVisible(false);
+    hud.setSceneMode('skyswap');
+    skySwapPanel.setVisible(true);
+    await sceneManager.switchTo('skyswap');
   };
 
   telemetryPanel = new TelemetryPanel({
@@ -209,6 +230,30 @@ async function bootstrap(): Promise<void> {
     },
   });
 
+  skySwapPanel = new SkySwapPanel({
+    onSelectBody: (bodyId) => {
+      const active = sceneManager.getActiveScene();
+      if (active instanceof SkySwapScene) {
+        active.setBody(bodyId);
+      }
+    },
+    onPhaseChange: (deg) => {
+      const active = sceneManager.getActiveScene();
+      if (active instanceof SkySwapScene) {
+        active.setPhaseAngleDeg(deg);
+      }
+    },
+    onElevationChange: (deg) => {
+      const active = sceneManager.getActiveScene();
+      if (active instanceof SkySwapScene) {
+        active.setElevationDeg(deg);
+      }
+    },
+    onReturnOverview: () => {
+      void enterOverviewScene();
+    },
+  });
+
   hud = new HudController(qualityManager, {
     onSelectBody: (id) => {
       const active = sceneManager.getActiveScene();
@@ -228,6 +273,9 @@ async function bootstrap(): Promise<void> {
         active.triggerSolarStorm();
       }
     },
+    onEnterSkySwap: () => {
+      void enterSkySwapScene();
+    },
     onEscape: () => {
       const active = sceneManager.getActiveScene();
       if (active instanceof InteriorCutawayScene) {
@@ -236,6 +284,8 @@ async function bootstrap(): Promise<void> {
         void enterOverviewScene(active.getBodyId());
       } else if (active instanceof MarsSurfaceScene) {
         void enterOverviewScene('mars');
+      } else if (active instanceof SkySwapScene) {
+        void enterOverviewScene();
       } else if (active instanceof SolarOverviewScene) {
         active.resetOverview();
       }
@@ -299,6 +349,14 @@ async function bootstrap(): Promise<void> {
       },
       onSiteActivated: (site) => {
         marsPanel.showSite(site);
+      },
+    });
+  });
+
+  sceneManager.register('skyswap', () => {
+    return new SkySwapScene({
+      onTelemetry: (snapshot) => {
+        skySwapPanel.update(snapshot);
       },
     });
   });

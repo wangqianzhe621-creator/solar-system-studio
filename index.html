@@ -67,6 +67,22 @@
             >
               -- FPS · 均衡
             </span>
+            <button
+              id="btn-sky-swap-entry"
+              type="button"
+              title="从地球海岸夜空观察八大行星取代月球后的震撼尺度"
+              class="px-2.5 py-1 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/40 text-[11px] font-medium text-indigo-200 transition flex items-center gap-1.5 cursor-pointer"
+            >
+              <svg class="w-3.5 h-3.5 text-indigo-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="2"
+                  d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"
+                />
+              </svg>
+              <span>行星取代月球</span>
+            </button>
           </div>
           <p id="overview-shortcut-hint" class="text-[11px] text-slate-400 mt-1 hidden sm:block">
             拖拽旋转 · 滚轮缩放 · 点击天体追踪 ·
@@ -570,6 +586,148 @@
       <span>点击发光信标考察</span>
       <span class="text-slate-600 hidden sm:inline">·</span>
       <span class="hidden sm:inline"><kbd class="px-1.5 py-0.5 bg-slate-800/90 rounded text-[10px] text-sky-300">Esc</kbd> 升空返回轨道</span>
+    </div>
+
+    <!-- SkySwap: Top Horizon & Phase Controls -->
+    <div
+      id="skyswap-toolbar"
+      class="hud-element hidden fixed top-[4.5rem] left-4 z-20 max-w-[calc(100vw-2rem)] sm:max-w-[calc(100vw-20.5rem)] glass-panel rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center gap-3"
+    >
+      <div class="flex items-center gap-2">
+        <span class="text-[11px] text-slate-300 font-medium whitespace-nowrap">太阳相位角度</span>
+        <input
+          id="skyswap-phase-slider"
+          type="range"
+          min="0"
+          max="360"
+          step="1"
+          value="135"
+          class="w-24 sm:w-28"
+        />
+        <span id="skyswap-phase-value" class="font-display text-[11px] text-sky-300 w-9 text-right">
+          135°
+        </span>
+      </div>
+
+      <div class="h-4 w-px bg-slate-700/70 hidden sm:block"></div>
+
+      <div class="flex items-center gap-2">
+        <span class="text-[11px] text-slate-300 font-medium whitespace-nowrap">地平线升落</span>
+        <input
+          id="skyswap-elev-slider"
+          type="range"
+          min="-4"
+          max="55"
+          step="0.5"
+          value="16"
+          class="w-24 sm:w-28"
+        />
+        <span id="skyswap-elev-value" class="font-display text-[11px] text-amber-300 w-9 text-right">
+          16°
+        </span>
+      </div>
+
+      <button
+        id="btn-skyswap-return"
+        type="button"
+        class="px-3 py-1.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/40 text-[11px] font-medium text-sky-300 transition flex items-center gap-1.5 cursor-pointer"
+      >
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            d="M10 19l-7-7m0 0l7-7m-7 7h18"
+          />
+        </svg>
+        返回太阳系全景
+      </button>
+    </div>
+
+    <!-- SkySwap: Right-Side Optical Scale & Roche Limit Science Card -->
+    <aside
+      id="skyswap-info-panel"
+      class="hud-element hidden fixed top-4 right-4 z-20 w-[calc(100vw-2rem)] sm:w-72 max-h-[calc(100vh-7rem)] overflow-y-auto glass-panel rounded-2xl p-4"
+    >
+      <div class="border-b border-slate-700/50 pb-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 id="skyswap-body-cn" class="text-lg font-bold text-white tracking-wide">月球</h2>
+            <p
+              id="skyswap-body-en"
+              class="font-display text-[11px] tracking-widest text-indigo-300 uppercase mt-0.5"
+            >
+              THE MOON (1.0× BASELINE)
+            </p>
+          </div>
+          <span
+            id="skyswap-ratio-badge"
+            class="text-[10px] px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-200 border border-indigo-400/35"
+          >
+            1.00× 月球直径
+          </span>
+        </div>
+        <p class="text-[11px] text-slate-400 mt-1.5">假设位于月球轨道（距地 384,400 km · 人眼 55° FOV）</p>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 mt-3.5">
+        <div class="bg-slate-900/60 rounded-xl p-2.5 border border-slate-800/80">
+          <div class="text-[10px] text-slate-400">本体视直径</div>
+          <div id="skyswap-readout-angular" class="font-display text-xs font-semibold text-sky-300 mt-0.5">
+            0.52°
+          </div>
+        </div>
+        <div class="bg-slate-900/60 rounded-xl p-2.5 border border-slate-800/80">
+          <div class="text-[10px] text-slate-400">地平高度角</div>
+          <div id="skyswap-readout-elev" class="font-display text-xs font-semibold text-amber-300 mt-0.5">
+            16.0°
+          </div>
+        </div>
+        <div class="bg-slate-900/60 rounded-xl p-2.5 border border-slate-800/80 col-span-2 flex items-center justify-between">
+          <span class="text-[10px] text-slate-400">当前光照相位</span>
+          <span id="skyswap-readout-phase" class="text-xs font-semibold text-slate-100">盈凸月相</span>
+        </div>
+        <div
+          id="skyswap-ring-span-row"
+          class="hidden bg-slate-900/60 rounded-xl p-2.5 border border-slate-800/80 col-span-2 flex items-center justify-between"
+        >
+          <span class="text-[10px] text-slate-400">主光环天穹跨度</span>
+          <span id="skyswap-readout-rings" class="font-display text-xs font-semibold text-amber-200">
+            40.6°
+          </span>
+        </div>
+      </div>
+
+      <!-- Roche Limit & Tidal科普 -->
+      <div class="mt-4 pt-3.5 border-t border-slate-700/50">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <span class="text-[11px] font-semibold text-slate-300">洛希极限潮汐分析</span>
+          <span
+            id="skyswap-roche-status"
+            class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/35"
+          >
+            安全轨道
+          </span>
+        </div>
+        <div class="bg-slate-900/60 rounded-xl p-2.5 border border-slate-800/80 flex items-center justify-between mb-2.5">
+          <span class="text-[10px] text-slate-400">主-伴星流体洛希极限</span>
+          <span id="skyswap-roche-limit" class="font-display text-xs font-semibold text-indigo-300">
+            约 18,470 km
+          </span>
+        </div>
+        <p id="skyswap-science-desc" class="text-xs leading-relaxed text-slate-300/90"></p>
+      </div>
+    </aside>
+
+    <!-- SkySwap: Bottom Planet Replacement Bar -->
+    <div
+      id="skyswap-bottom-dock"
+      class="hud-element hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-20 w-[calc(100vw-1.5rem)] max-w-3xl glass-panel rounded-2xl px-3 py-2 flex flex-wrap items-center justify-between gap-2"
+    >
+      <div id="skyswap-body-nav" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar"></div>
+      <span class="text-[11px] text-slate-400 hidden md:inline whitespace-nowrap">
+        拖拽环顾夜空 · 滚轮调节升落 · <kbd class="px-1 py-0.5 bg-slate-800/80 rounded text-[10px] text-slate-300">Esc</kbd> 返回
+      </span>
     </div>
 
     <!-- Right-Side Celestial Info Card -->
