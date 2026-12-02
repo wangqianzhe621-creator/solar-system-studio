@@ -4,6 +4,7 @@ import { QUALITY_CONFIGS, type QualityManager, type QualityTier } from '../core/
 import type { OverviewSettingsSnapshot } from '../scenes/SolarOverviewScene';
 import type {
   BlackHolePresetId,
+  CatastropheCameraMode,
   CatastropheStateSnapshot,
 } from '../simulation/BlackHoleCatastrophe';
 
@@ -16,6 +17,8 @@ export interface HudCallbacks {
   onEnterSkySwap?: () => void;
   onEnterBlackHole?: () => void;
   onTriggerCatastrophe?: (preset: BlackHolePresetId) => void;
+  onCatastropheSpeedChange?: (scale: number) => void;
+  onCatastropheCameraToggle?: (mode: CatastropheCameraMode) => void;
   onResetCatastrophe?: () => void;
   onEscape?: () => void;
   onSettingsChange: (settings: OverviewSettingsSnapshot) => void;
@@ -44,8 +47,13 @@ export class HudController {
   private readonly catastrophePanel: HTMLElement;
   private readonly catastropheCloseBtn: HTMLButtonElement;
   private readonly catastropheResetBtn: HTMLButtonElement;
+  private readonly catastropheTrackBtn: HTMLButtonElement;
+  private readonly catastropheSpeedSlider: HTMLInputElement;
+  private readonly catastropheSpeedValueEl: HTMLElement;
   private readonly catastropheSunPctEl: HTMLElement;
   private readonly catastropheCountsEl: HTMLElement;
+  private readonly catastrophePhaseEl: HTMLElement;
+  private readonly catastropheDistEl: HTMLElement;
   private readonly catastropheLogEl: HTMLElement;
   private readonly bhPresetButtons: HTMLButtonElement[];
   private readonly btnOrbits: HTMLButtonElement;
@@ -66,6 +74,7 @@ export class HudController {
 
   private currentSceneMode: SceneId = 'overview';
   private catastropheActive = false;
+  private catastropheCamMode: CatastropheCameraMode = 'overview';
 
   private state: OverviewSettingsSnapshot = {
     isPlaying: true,
@@ -98,8 +107,13 @@ export class HudController {
     this.catastrophePanel = document.getElementById('catastrophe-panel')!;
     this.catastropheCloseBtn = document.getElementById('btn-bh-close-panel') as HTMLButtonElement;
     this.catastropheResetBtn = document.getElementById('btn-bh-reset') as HTMLButtonElement;
+    this.catastropheTrackBtn = document.getElementById('btn-bh-track-cam') as HTMLButtonElement;
+    this.catastropheSpeedSlider = document.getElementById('catastrophe-speed-slider') as HTMLInputElement;
+    this.catastropheSpeedValueEl = document.getElementById('catastrophe-speed-value')!;
     this.catastropheSunPctEl = document.getElementById('catastrophe-sun-pct')!;
     this.catastropheCountsEl = document.getElementById('catastrophe-counts')!;
+    this.catastrophePhaseEl = document.getElementById('catastrophe-phase')!;
+    this.catastropheDistEl = document.getElementById('catastrophe-dist')!;
     this.catastropheLogEl = document.getElementById('catastrophe-log')!;
     this.bhPresetButtons = Array.from(
       document.querySelectorAll<HTMLButtonElement>('[data-bh-preset]'),
@@ -153,6 +167,8 @@ export class HudController {
     this.btnBhCatastrophe.addEventListener('click', this.handleBhCatastropheClick);
     this.catastropheCloseBtn.addEventListener('click', this.handleCloseCatastrophePanel);
     this.catastropheResetBtn.addEventListener('click', this.handleResetCatastropheClick);
+    this.catastropheTrackBtn.addEventListener('click', this.handleCatastropheTrackClick);
+    this.catastropheSpeedSlider.addEventListener('input', this.handleCatastropheSpeedInput);
     for (const btn of this.bhPresetButtons) {
       btn.addEventListener('click', () => {
         const preset = btn.dataset.bhPreset as BlackHolePresetId | undefined;
@@ -249,6 +265,18 @@ export class HudController {
     this.callbacks.onResetCatastrophe?.();
   };
 
+  private readonly handleCatastropheTrackClick = (): void => {
+    const next: CatastropheCameraMode = this.catastropheCamMode === 'overview' ? 'trackBh' : 'overview';
+    this.catastropheCamMode = next;
+    this.callbacks.onCatastropheCameraToggle?.(next);
+  };
+
+  private readonly handleCatastropheSpeedInput = (e: Event): void => {
+    const val = parseFloat((e.target as HTMLInputElement).value);
+    this.catastropheSpeedValueEl.textContent = `${val.toFixed(1)}x`;
+    this.callbacks.onCatastropheSpeedChange?.(val);
+  };
+
   private readonly handleOrbitsToggle = (): void => {
     this.state = { ...this.state, showOrbits: !this.state.showOrbits };
     this.setToggleBtnStyle(this.btnOrbits, this.state.showOrbits);
@@ -338,8 +366,22 @@ export class HudController {
 
   updateCatastropheState(snapshot: CatastropheStateSnapshot): void {
     this.catastropheActive = snapshot.active;
+    this.catastropheCamMode = snapshot.cameraMode;
     this.catastropheSunPctEl.textContent = `${snapshot.sunRadiusPercent}%`;
     this.catastropheCountsEl.textContent = `${snapshot.shreddedCount} / ${snapshot.frozenCount}`;
+    this.catastrophePhaseEl.textContent = snapshot.phaseLabel;
+    this.catastropheDistEl.textContent = snapshot.active ? `${snapshot.sunBhDistance.toFixed(1)} u` : '--';
+    this.catastropheSpeedSlider.value = snapshot.timeScale.toFixed(1);
+    this.catastropheSpeedValueEl.textContent = `${snapshot.timeScale.toFixed(1)}x`;
+
+    const isTrack = snapshot.cameraMode === 'trackBh';
+    this.catastropheTrackBtn.textContent = isTrack ? '视角：追踪黑洞' : '视角：太阳系全景';
+    this.catastropheTrackBtn.classList.toggle('bg-violet-500/35', isTrack);
+    this.catastropheTrackBtn.classList.toggle('border-violet-400/60', isTrack);
+    this.catastropheTrackBtn.classList.toggle('text-violet-100', isTrack);
+    this.catastropheTrackBtn.classList.toggle('bg-slate-800/80', !isTrack);
+    this.catastropheTrackBtn.classList.toggle('border-slate-700/80', !isTrack);
+    this.catastropheTrackBtn.classList.toggle('text-slate-200', !isTrack);
 
     this.btnBhCatastrophe.classList.toggle('bg-fuchsia-500/35', snapshot.active);
     this.btnBhCatastrophe.classList.toggle('border-fuchsia-300/80', snapshot.active);
@@ -353,7 +395,7 @@ export class HudController {
 
     if (snapshot.events.length === 0) {
       this.catastropheLogEl.innerHTML =
-        '<div class="text-slate-400">太阳系已恢复稳定轨道。选择质量预设再次释放黑洞。</div>';
+        '<div class="text-slate-400">太阳系已恢复稳定轨道。选择质量预设观测系外掠入。</div>';
       return;
     }
 
@@ -414,6 +456,8 @@ export class HudController {
     this.btnBhCatastrophe.removeEventListener('click', this.handleBhCatastropheClick);
     this.catastropheCloseBtn.removeEventListener('click', this.handleCloseCatastrophePanel);
     this.catastropheResetBtn.removeEventListener('click', this.handleResetCatastropheClick);
+    this.catastropheTrackBtn.removeEventListener('click', this.handleCatastropheTrackClick);
+    this.catastropheSpeedSlider.removeEventListener('input', this.handleCatastropheSpeedInput);
     this.btnOrbits.removeEventListener('click', this.handleOrbitsToggle);
     this.btnLabels.removeEventListener('click', this.handleLabelsToggle);
     this.btnAsteroids.removeEventListener('click', this.handleAsteroidsToggle);

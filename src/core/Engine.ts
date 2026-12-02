@@ -13,6 +13,8 @@ export interface SceneBloomOverride {
   strength?: number;
   radius?: number;
   threshold?: number;
+  toneMapping?: THREE.ToneMapping;
+  toneMappingExposure?: number;
 }
 
 export interface ScreenLensingState {
@@ -21,6 +23,24 @@ export interface ScreenLensingState {
   y: number;
   radius: number;
   strength: number;
+  bhDepth?: number;
+  bhCoreWorldRadius?: number;
+  camNear?: number;
+  camFar?: number;
+}
+
+class LensingShaderPass extends ShaderPass {
+  override render(
+    renderer: THREE.WebGLRenderer,
+    writeBuffer: THREE.WebGLRenderTarget,
+    readBuffer: THREE.WebGLRenderTarget,
+    deltaTime: number,
+    maskActive: boolean,
+  ): void {
+    this.uniforms.tDepth.value = readBuffer.depthTexture ?? null;
+    this.uniforms.uHasDepth.value = readBuffer.depthTexture ? 1.0 : 0.0;
+    super.render(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
+  }
 }
 
 export interface ContextNoticePayload {
@@ -110,7 +130,7 @@ export class Engine {
   private composer: EffectComposer | null = null;
   private renderTarget: THREE.WebGLRenderTarget | null = null;
   private renderPass: RenderPass | null = null;
-  private lensingPass: ShaderPass | null = null;
+  private lensingPass: LensingShaderPass | null = null;
   private bloomPass: UnrealBloomPass | null = null;
   private outputPass: OutputPass | null = null;
 
@@ -210,6 +230,10 @@ export class Engine {
       u.uCenter.value.set(this.lensingState.x, this.lensingState.y);
       u.uRadius.value = this.lensingState.radius;
       u.uStrength.value = this.lensingState.strength;
+      u.uBhDepth.value = this.lensingState.bhDepth ?? 100.0;
+      u.uBhCoreWorldRadius.value = this.lensingState.bhCoreWorldRadius ?? 2.0;
+      u.uCamNear.value = this.lensingState.camNear ?? 0.2;
+      u.uCamFar.value = this.lensingState.camFar ?? 3600.0;
     }
   }
 
@@ -247,32 +271,57 @@ export class Engine {
     const height = window.innerHeight;
     const dpr = this.qualityManager.getEffectiveDpr();
 
-    this.renderTarget = new THREE.WebGLRenderTarget(
-      Math.max(1, Math.floor(width * dpr)),
-      Math.max(1, Math.floor(height * dpr)),
-      {
-        type: THREE.HalfFloatType,
-        samples: 0,
-      },
-    );
+    const rtW = Math.max(1, Math.floor(width * dpr));
+    const rtH = Math.max(1, Math.floor(height * dpr));
+    const supportsDepthTex =
+      this.renderer.capabilities.isWebGL2 || this.renderer.extensions.has('WEBGL_depth_texture');
+
+    const rtOptions: THREE.RenderTargetOptions = {
+      type: THREE.HalfFloatType,
+      samples: 0,
+    };
+    if (supportsDepthTex) {
+      const depthTex = new THREE.DepthTexture(rtW, rtH, THREE.UnsignedIntType);
+      depthTex.format = THREE.DepthFormat;
+      depthTex.minFilter = THREE.NearestFilter;
+      depthTex.magFilter = THREE.NearestFilter;
+      rtOptions.depthTexture = depthTex;
+    }
+
+    this.renderTarget = new THREE.WebGLRenderTarget(rtW, rtH, rtOptions);
 
     this.composer = new EffectComposer(this.renderer, this.renderTarget);
+    if (supportsDepthTex && this.composer.renderTarget2) {
+      const depthTex2 = new THREE.DepthTexture(rtW, rtH, THREE.UnsignedIntType);
+      depthTex2.format = THREE.DepthFormat;
+      depthTex2.minFilter = THREE.NearestFilter;
+      depthTex2.magFilter = THREE.NearestFilter;
+      this.composer.renderTarget2.depthTexture = depthTex2;
+    }
     this.composer.setPixelRatio(dpr);
     this.composer.setSize(width, height);
 
     this.renderPass = new RenderPass(this.activeScene, this.activeCamera);
-    this.lensingPass = new ShaderPass({
+    this.lensingPass = new LensingShaderPass({
       uniforms: {
         tDiffuse: { value: null },
+        tDepth: { value: null },
+        uHasDepth: { value: 0.0 },
         uCenter: { value: new THREE.Vector2(0.5, 0.5) },
         uRadius: { value: 0.04 },
         uStrength: { value: 0.9 },
         uAspect: { value: width / Math.max(1, height) },
         uActive: { value: 0.0 },
+        uBhDepth: { value: 100.0 },
+        uBhCoreWorldRadius: { value: 2.0 },
+        uCamNear: { value: 0.2 },
+        uCamFar: { value: 3600.0 },
       },
       vertexShader: lensingVertShader,
       fragmentShader: lensingFragShader,
     });
+    this.lensingPass.material.depthTest = false;
+    this.lensingPass.material.depthWrite = false;
     this.syncLensingUniforms();
 
     // Threshold > 1.02 ensures only HDR emissive surfaces (Sun plasma / corona) bloom by default.
@@ -305,10 +354,13 @@ export class Engine {
       this.outputPass = null;
     }
     if (this.composer) {
+      this.composer.renderTarget1?.depthTexture?.dispose();
+      this.composer.renderTarget2?.depthTexture?.dispose();
       this.composer.dispose();
       this.composer = null;
     }
     if (this.renderTarget) {
+      this.renderTarget.depthTexture?.dispose();
       this.renderTarget.dispose();
       this.renderTarget = null;
     }
@@ -322,6 +374,8 @@ export class Engine {
     const width = window.innerWidth;
     const height = window.innerHeight;
 
+    this.renderer.toneMapping = this.bloomOverride?.toneMapping ?? THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = this.bloomOverride?.toneMappingExposure ?? 1.08;
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(width, height);
 

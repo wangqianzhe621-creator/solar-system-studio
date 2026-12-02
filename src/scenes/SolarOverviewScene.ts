@@ -9,6 +9,7 @@ import { SolarStormEffect } from './SolarStormEffect';
 import {
   BlackHoleCatastrophe,
   type BlackHolePresetId,
+  type CatastropheCameraMode,
   type CatastropheStateSnapshot,
 } from '../simulation/BlackHoleCatastrophe';
 
@@ -64,6 +65,8 @@ export class SolarOverviewScene extends BaseScene {
   private starsPoints: THREE.Points | null = null;
   private sunShaderMat: THREE.ShaderMaterial | null = null;
   private earthShaderMat: THREE.ShaderMaterial | null = null;
+  private earthAtmoMat: THREE.ShaderMaterial | null = null;
+  private sunLight: THREE.PointLight | null = null;
   private sunGlowSprite: THREE.Sprite | null = null;
   private saturnRingMat: THREE.ShaderMaterial | null = null;
   private solarStorm: SolarStormEffect | null = null;
@@ -159,9 +162,9 @@ export class SolarOverviewScene extends BaseScene {
   }
 
   private setupLighting(): void {
-    const sunLight = new THREE.PointLight(0xfff6e5, 3.2, 0, 0.05);
-    sunLight.position.set(0, 0, 0);
-    this.scene.add(sunLight);
+    this.sunLight = new THREE.PointLight(0xfff6e5, 3.2, 0, 0.05);
+    this.sunLight.position.set(0, 0, 0);
+    this.scene.add(this.sunLight);
 
     const ambientLight = new THREE.AmbientLight(0x283856, 0.3);
     this.scene.add(ambientLight);
@@ -337,7 +340,7 @@ export class SolarOverviewScene extends BaseScene {
           }
 
           const atmoGeo = new THREE.SphereGeometry(data.radius * 1.13, 48, 40);
-          const atmoMat = new THREE.ShaderMaterial({
+          this.earthAtmoMat = new THREE.ShaderMaterial({
             uniforms: {
               uSunPosition: { value: new THREE.Vector3(0, 0, 0) },
             },
@@ -348,7 +351,7 @@ export class SolarOverviewScene extends BaseScene {
             transparent: true,
             depthWrite: false,
           });
-          tiltGroup.add(new THREE.Mesh(atmoGeo, atmoMat));
+          tiltGroup.add(new THREE.Mesh(atmoGeo, this.earthAtmoMat));
         } else {
           const slotMap: Record<string, Parameters<typeof loader.getTexture>[0]> = {
             mercury: 'mercury',
@@ -627,16 +630,40 @@ export class SolarOverviewScene extends BaseScene {
 
     this.catastrophe.start(preset, this.context.qualityManager.getTier());
 
-    // Frame the Sun, Black Hole, Roche accretion bridge, and inner planets
-    this.camera.position.set(16, 54, 108);
-    this.controls.target.set(8, 0, 4);
+    // Wide cinematic framing covering both the inner solar system and outer approach corridor
+    this.camera.position.set(28, 140, 275);
+    this.controls.target.set(-35, 0, -18);
     this.controls.update();
+  }
+
+  setCatastropheTimeScale(scale: number): void {
+    this.catastrophe?.setTimeScale(scale);
+  }
+
+  setCatastropheCameraMode(mode: CatastropheCameraMode): void {
+    this.catastrophe?.setCameraMode(mode);
   }
 
   resetBlackHoleCatastrophe(): void {
     this.catastrophe?.reset();
+    this.syncSunLightingOrigin(0, 0, 0);
     this.setShowOrbits(this.showOrbits);
     this.resetOverview();
+  }
+
+  private syncSunLightingOrigin(x: number, y: number, z: number): void {
+    if (this.sunLight) {
+      this.sunLight.position.set(x, y, z);
+    }
+    if (this.earthShaderMat) {
+      this.earthShaderMat.uniforms.uSunPosition.value.set(x, y, z);
+    }
+    if (this.earthAtmoMat) {
+      this.earthAtmoMat.uniforms.uSunPosition.value.set(x, y, z);
+    }
+    if (this.saturnRingMat) {
+      this.saturnRingMat.uniforms.uSunPosition.value.set(x, y, z);
+    }
   }
 
   setPlaying(playing: boolean): void {
@@ -700,6 +727,15 @@ export class SolarOverviewScene extends BaseScene {
 
     if (catastropheActive && this.catastrophe) {
       this.catastrophe.update(this.isPlaying ? dt : 0, elapsed, this.speedMultiplier);
+      const sunNode = this.bodies.get('sun');
+      if (sunNode) {
+        const sp = sunNode.group.position;
+        this.syncSunLightingOrigin(sp.x, sp.y, sp.z);
+      }
+      if (this.catastrophe.getCameraMode() === 'trackBh') {
+        this.catastrophe.getBlackHolePosition(this.worldPos);
+        this.controls.target.lerp(this.worldPos, 0.08);
+      }
     }
 
     this.scene.updateMatrixWorld(true);
@@ -721,6 +757,8 @@ export class SolarOverviewScene extends BaseScene {
 
     if (this.solarStorm?.isControllingCamera()) {
       // Storm camera guidance owns framing until animation finishes or user drags
+    } else if (this.catastrophe?.isActive() && this.catastrophe.getCameraMode() === 'trackBh') {
+      // Smooth black hole target tracking handled above
     } else if (this.isFlying) {
       const t = Math.min((performance.now() / 1000 - this.flyStartTime) / this.flyDuration, 1);
       const ease = 1 - Math.pow(1 - t, 3);
@@ -789,6 +827,9 @@ export class SolarOverviewScene extends BaseScene {
   private readonly handleControlStart = (): void => {
     this.isFlying = false;
     this.solarStorm?.releaseCamera();
+    if (this.catastrophe?.isActive() && this.catastrophe.getCameraMode() === 'trackBh') {
+      this.catastrophe.setCameraMode('overview');
+    }
   };
 
   private readonly handlePointerDown = (e: PointerEvent): void => {
@@ -832,6 +873,8 @@ export class SolarOverviewScene extends BaseScene {
 
     this.sunShaderMat = null;
     this.earthShaderMat = null;
+    this.earthAtmoMat = null;
+    this.sunLight = null;
     this.sunGlowSprite = null;
     this.saturnRingMat = null;
 

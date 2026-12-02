@@ -302,6 +302,12 @@ async function bootstrap(): Promise<void> {
         active.setShowJets(show);
       }
     },
+    onViewModeChange: (mode) => {
+      const active = sceneManager.getActiveScene();
+      if (active instanceof BlackHoleScene) {
+        active.setViewMode(mode);
+      }
+    },
     onPlunge: () => {
       const active = sceneManager.getActiveScene();
       if (active instanceof BlackHoleScene) {
@@ -348,6 +354,18 @@ async function bootstrap(): Promise<void> {
       const active = sceneManager.getActiveScene();
       if (active instanceof SolarOverviewScene) {
         active.triggerBlackHoleCatastrophe(preset);
+      }
+    },
+    onCatastropheSpeedChange: (scale) => {
+      const active = sceneManager.getActiveScene();
+      if (active instanceof SolarOverviewScene) {
+        active.setCatastropheTimeScale(scale);
+      }
+    },
+    onCatastropheCameraToggle: (mode) => {
+      const active = sceneManager.getActiveScene();
+      if (active instanceof SolarOverviewScene) {
+        active.setCatastropheCameraMode(mode);
       }
     },
     onResetCatastrophe: () => {

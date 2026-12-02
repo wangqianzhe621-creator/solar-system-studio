@@ -605,19 +605,43 @@
       id="blackhole-toolbar"
       class="hud-element hidden fixed top-[4.5rem] left-4 z-20 max-w-[calc(100vw-2rem)] sm:max-w-[calc(100vw-22.5rem)] glass-panel rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center gap-2.5"
     >
+      <div class="flex items-center bg-slate-900/75 border border-slate-700/80 rounded-xl p-0.5 gap-0.5">
+        <button
+          type="button"
+          data-bh-mode="physical"
+          class="px-2 py-1 rounded-lg border border-sky-400/50 bg-sky-500/25 text-[11px] font-medium text-sky-200 transition cursor-pointer"
+        >
+          物理写实 (GR)
+        </button>
+        <button
+          type="button"
+          data-bh-mode="cinema"
+          class="px-2 py-1 rounded-lg border border-transparent text-[11px] font-medium text-slate-300 hover:text-white transition cursor-pointer"
+        >
+          电影美学
+        </button>
+        <button
+          type="button"
+          data-bh-mode="eht"
+          class="px-2 py-1 rounded-lg border border-transparent text-[11px] font-medium text-slate-300 hover:text-white transition cursor-pointer"
+        >
+          EHT 射电
+        </button>
+      </div>
+
       <div class="flex items-center gap-2">
         <span class="text-[11px] text-slate-300 font-medium whitespace-nowrap">自旋强度 a*</span>
         <input
           id="bh-spin-slider"
           type="range"
           min="0"
-          max="0.98"
-          step="0.01"
-          value="0.85"
+          max="0.998"
+          step="0.002"
+          value="0.92"
           class="w-20 sm:w-24"
         />
         <span id="bh-spin-value" class="font-display text-[11px] text-amber-300 w-9 text-right">
-          0.85
+          0.92
         </span>
       </div>
 
@@ -678,12 +702,12 @@
       <div class="border-b border-slate-700/50 pb-3">
         <div class="flex items-center justify-between gap-2">
           <div>
-            <h2 class="text-lg font-bold text-white tracking-wide">黑洞视界 · 卡冈图雅</h2>
-            <p class="font-display text-[11px] tracking-widest text-violet-300 uppercase mt-0.5">
-              KERR BLACK HOLE // RAYMARCHED GR
+            <h2 id="bh-panel-title" class="text-lg font-bold text-white tracking-wide">黑洞视界 · 物理写实 Kerr</h2>
+            <p id="bh-panel-subtitle" class="font-display text-[11px] tracking-widest text-violet-300 uppercase mt-0.5">
+              EXACT KERR-SCHILD // RK4 GEODESICS
             </p>
           </div>
-          <span class="text-[10px] px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-200 border border-violet-400/35">
+          <span id="bh-panel-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-200 border border-violet-400/35 shrink-0">
             广义相对论
           </span>
         </div>
@@ -695,37 +719,49 @@
 
       <div class="grid grid-cols-2 gap-2 mt-3.5">
         <div class="bg-slate-900/60 rounded-xl p-2.5 border border-slate-800/80">
-          <div class="text-[10px] text-slate-400">当前轨道半径</div>
+          <div class="text-[10px] text-slate-400">当前 Kerr 半径</div>
           <div id="bh-readout-radius" class="font-display text-xs font-semibold text-sky-300 mt-0.5">
-            10.50 rₛ
+            14.50 rₛ
           </div>
         </div>
         <div class="bg-slate-900/60 rounded-xl p-2.5 border border-slate-800/80">
           <div class="text-[10px] text-slate-400">内部渲染缩放</div>
           <div id="bh-readout-scale" class="font-display text-xs font-semibold text-amber-300 mt-0.5">
-            0.80×
+            0.85×
+          </div>
+        </div>
+        <div class="bg-slate-900/60 rounded-xl p-2.5 border border-slate-800/80">
+          <div class="text-[10px] text-slate-400">视界半径 r₊</div>
+          <div id="bh-readout-horizon" class="font-display text-xs font-semibold text-rose-300 mt-0.5">
+            0.696 rₛ
+          </div>
+        </div>
+        <div class="bg-slate-900/60 rounded-xl p-2.5 border border-slate-800/80">
+          <div class="text-[10px] text-slate-400">最内稳定轨道 ISCO</div>
+          <div id="bh-readout-isco" class="font-display text-xs font-semibold text-cyan-300 mt-0.5">
+            1.09 rₛ
           </div>
         </div>
         <div class="bg-slate-900/60 rounded-xl p-2.5 border border-slate-800/80 col-span-2 flex items-center justify-between">
-          <span class="text-[10px] text-slate-400">引力时间膨胀倍率</span>
+          <span class="text-[10px] text-slate-400">时间膨胀倍率</span>
           <span id="bh-readout-dilation" class="font-display text-xs font-semibold text-emerald-300">
-            1h = 1.05 小时
+            1h = 1.04 小时
           </span>
         </div>
         <div class="bg-slate-900/60 rounded-xl p-2.5 border border-slate-800/80 col-span-2 flex items-center justify-between">
           <span class="text-[10px] text-slate-400">克尔自旋参考系拖拽</span>
           <span id="bh-readout-spin" class="font-display text-xs font-semibold text-violet-300">
-            a* = 0.85
+            a* = 0.92
           </span>
         </div>
       </div>
 
-      <div class="mt-4 pt-3.5 border-t border-slate-700/50 text-xs leading-relaxed text-slate-300/90 space-y-2">
+      <div id="bh-panel-desc" class="mt-4 pt-3.5 border-t border-slate-700/50 text-xs leading-relaxed text-slate-300/90 space-y-2">
         <p>
-          <strong class="text-amber-300">引力光线偏折与双侧吸积盘：</strong> 黑洞背后的吸积盘发出的光子经强引力场弯曲绕过黑洞上方与下方抵达观察者，形成独特的“上下折叠”光环与背景银河爱因斯坦环。
+          <strong class="text-amber-300">Kerr 光线偏折与光子环：</strong>真实 Kerr 阴影呈特征性非对称 D 形，并受 Novikov-Thorne 温度分布与 n=1, 2 锐利光子亚环支配。
         </p>
         <p>
-          <strong class="text-sky-300">相对论多普勒集束效应：</strong> 高速旋向镜头的一侧吸积盘呈现更耀眼的蓝白高能辐射，旋离一侧则受红移与聚束衰减而明显偏暗红。
+          <strong class="text-sky-300">相对论多普勒与红移：</strong>引力红移与相对论多普勒频移共同驱动黑体色温，配合 AgX 保色映射避免高光过曝。
         </p>
       </div>
     </aside>
@@ -751,7 +787,7 @@
         <div>
           <h3 class="text-sm font-bold text-white">黑洞降临实验 · 太阳系灾难模拟</h3>
           <p class="font-display text-[10px] tracking-wider text-fuchsia-300">
-            ROCHE SIPHON + VELOCITY VERLET N-BODY
+            TRUE MASS RATIO · 11-BODY VERLET FLYBY
           </p>
         </div>
         <button
@@ -767,30 +803,46 @@
       </div>
 
       <div class="mt-2.5">
-        <div class="text-[10px] text-slate-400 mb-1.5">选择黑洞质量预设（点击立即在太阳旁生成）</div>
+        <div class="text-[10px] text-slate-400 mb-1.5">选择流浪黑洞质量（从太阳系外缘掠入）</div>
         <div class="grid grid-cols-3 gap-1.5">
           <button
             type="button"
             data-bh-preset="stellar"
-            class="bh-preset-btn px-2 py-1.5 rounded-xl bg-slate-800/80 hover:bg-violet-500/30 border border-slate-700/80 text-[11px] font-medium text-slate-200 transition cursor-pointer"
+            class="bh-preset-btn px-1.5 py-1.5 rounded-xl bg-slate-800/80 hover:bg-violet-500/30 border border-slate-700/80 text-[10px] font-medium text-slate-200 transition cursor-pointer"
           >
-            恒星级
+            恒星级 (5 M☉)
           </button>
           <button
             type="button"
             data-bh-preset="intermediate"
-            class="bh-preset-btn px-2 py-1.5 rounded-xl bg-violet-500/25 hover:bg-violet-500/40 border border-violet-400/50 text-[11px] font-medium text-violet-200 transition cursor-pointer"
+            class="bh-preset-btn px-1.5 py-1.5 rounded-xl bg-violet-500/25 hover:bg-violet-500/40 border border-violet-400/50 text-[10px] font-medium text-violet-200 transition cursor-pointer"
           >
-            中等质量
+            中等 (25 M☉)
           </button>
           <button
             type="button"
             data-bh-preset="supermassive"
-            class="bh-preset-btn px-2 py-1.5 rounded-xl bg-slate-800/80 hover:bg-rose-500/30 border border-slate-700/80 text-[11px] font-medium text-rose-200 transition cursor-pointer"
+            class="bh-preset-btn px-1.5 py-1.5 rounded-xl bg-slate-800/80 hover:bg-rose-500/30 border border-slate-700/80 text-[10px] font-medium text-rose-200 transition cursor-pointer"
           >
-            超大质量
+            巨型 (100 M☉)
           </button>
         </div>
+      </div>
+
+      <div class="mt-2.5 flex items-center justify-between gap-2">
+        <span class="text-[10px] text-slate-300 whitespace-nowrap">灾难时间流速</span>
+        <input
+          id="catastrophe-speed-slider"
+          type="range"
+          min="0.1"
+          max="2.0"
+          step="0.1"
+          value="1.0"
+          class="w-28"
+        />
+        <span id="catastrophe-speed-value" class="font-display text-[11px] text-sky-300 w-9 text-right">
+          1.0x
+        </span>
       </div>
 
       <div class="grid grid-cols-2 gap-2 mt-2.5">
@@ -806,20 +858,43 @@
             0 / 0
           </div>
         </div>
+        <div class="bg-slate-900/65 rounded-xl p-2 border border-slate-800/80 col-span-2 flex items-center justify-between">
+          <div>
+            <div class="text-[10px] text-slate-400">当前阶段</div>
+            <div id="catastrophe-phase" class="text-[11px] font-semibold text-fuchsia-300 mt-0.5">
+              待机
+            </div>
+          </div>
+          <div class="text-right">
+            <div class="text-[10px] text-slate-400">日-洞间距</div>
+            <div id="catastrophe-dist" class="font-display text-xs font-semibold text-slate-200 mt-0.5">
+              --
+            </div>
+          </div>
+        </div>
       </div>
 
-      <button
-        id="btn-bh-reset"
-        type="button"
-        class="mt-2.5 w-full py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/45 text-emerald-200 text-xs font-medium transition cursor-pointer"
-      >
-        时空回溯（重置太阳系）
-      </button>
+      <div class="grid grid-cols-2 gap-1.5 mt-2.5">
+        <button
+          id="btn-bh-track-cam"
+          type="button"
+          class="py-1.5 px-2 rounded-xl bg-slate-800/80 hover:bg-violet-500/30 border border-slate-700/80 text-slate-200 text-[11px] font-medium transition cursor-pointer"
+        >
+          视角：太阳系全景
+        </button>
+        <button
+          id="btn-bh-reset"
+          type="button"
+          class="py-1.5 px-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/45 text-emerald-200 text-[11px] font-medium transition cursor-pointer"
+        >
+          时空回溯（重置太阳系）
+        </button>
+      </div>
 
       <div class="mt-2.5 pt-2.5 border-t border-slate-700/50">
         <div class="text-[10px] text-slate-400 mb-1.5">实时灾难事件播报</div>
-        <div id="catastrophe-log" class="flex flex-col gap-1 max-h-36 overflow-y-auto text-[11px]">
-          <div class="text-slate-400">选择质量预设，在太阳洛希瓣旁释放黑洞。</div>
+        <div id="catastrophe-log" class="flex flex-col gap-1 max-h-32 overflow-y-auto text-[11px]">
+          <div class="text-slate-400">选择质量预设，观测黑洞从太阳系外缘掠入的双体效应。</div>
         </div>
       </div>
     </section>
