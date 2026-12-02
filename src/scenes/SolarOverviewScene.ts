@@ -6,6 +6,11 @@ import { createGlowTexture, createStarSpriteTexture } from '../core/ProceduralTe
 import type { QualityTier } from '../core/QualityManager';
 import { BaseScene, type SceneContext, type SceneSwitchParams } from './BaseScene';
 import { SolarStormEffect } from './SolarStormEffect';
+import {
+  BlackHoleCatastrophe,
+  type BlackHolePresetId,
+  type CatastropheStateSnapshot,
+} from '../simulation/BlackHoleCatastrophe';
 
 import sunVertShader from '../shaders/sun.vert.glsl?raw';
 import sunFragShader from '../shaders/sun.frag.glsl?raw';
@@ -28,6 +33,7 @@ export interface SolarOverviewCallbacks {
   getSettings: () => OverviewSettingsSnapshot;
   onSelectBody: (body: CelestialBodyData | null) => void;
   onSolarStormStateChange?: (active: boolean, phaseText: string) => void;
+  onCatastropheUpdate?: (snapshot: CatastropheStateSnapshot) => void;
 }
 
 interface BodyNode {
@@ -57,8 +63,11 @@ export class SolarOverviewScene extends BaseScene {
   private asteroidBeltGroup = new THREE.Group();
   private starsPoints: THREE.Points | null = null;
   private sunShaderMat: THREE.ShaderMaterial | null = null;
+  private earthShaderMat: THREE.ShaderMaterial | null = null;
+  private sunGlowSprite: THREE.Sprite | null = null;
   private saturnRingMat: THREE.ShaderMaterial | null = null;
   private solarStorm: SolarStormEffect | null = null;
+  private catastrophe: BlackHoleCatastrophe | null = null;
 
   private isPlaying = true;
   private speedMultiplier = 1.0;
@@ -123,6 +132,18 @@ export class SolarOverviewScene extends BaseScene {
     this.solarStorm = new SolarStormEffect(this.scene, {
       onStateChange: (active, phaseText) => {
         this.callbacks.onSolarStormStateChange?.(active, phaseText);
+      },
+    });
+
+    this.catastrophe = new BlackHoleCatastrophe({
+      scene: this.scene,
+      camera: this.camera,
+      engine: context.engine,
+      bodies: this.bodies,
+      earthShaderMat: this.earthShaderMat,
+      sunGlowSprite: this.sunGlowSprite,
+      onUpdate: (snapshot) => {
+        this.callbacks.onCatastropheUpdate?.(snapshot);
       },
     });
 
@@ -272,6 +293,7 @@ export class SolarOverviewScene extends BaseScene {
           }),
         );
         glowSprite.scale.set(data.radius * 4.4, data.radius * 4.4, 1);
+        this.sunGlowSprite = glowSprite;
         group.add(glowSprite);
       } else {
         tiltGroup = new THREE.Group();
@@ -289,10 +311,12 @@ export class SolarOverviewScene extends BaseScene {
               uSpecularMap: { value: loader.getTexture('earthSpecular') ?? null },
               uHasNormalMap: { value: normalTex ? 1.0 : 0.0 },
               uNormalScale: { value: 0.42 },
+              uFreezeFactor: { value: 0.0 },
             },
             vertexShader: earthVertShader,
             fragmentShader: earthFragShader,
           });
+          this.earthShaderMat = mat;
           mesh = new THREE.Mesh(geo, mat);
           tiltGroup.add(mesh);
 
@@ -592,6 +616,29 @@ export class SolarOverviewScene extends BaseScene {
     );
   }
 
+  triggerBlackHoleCatastrophe(preset: BlackHolePresetId): void {
+    if (!this.catastrophe) return;
+    this.solarStorm?.cleanup();
+    this.isFlying = false;
+    this.selectedId = null;
+    this.highlightOrbit(null);
+    this.bodies.forEach((b) => b.labelEl.classList.remove('active'));
+    this.callbacks.onSelectBody(null);
+
+    this.catastrophe.start(preset, this.context.qualityManager.getTier());
+
+    // Frame the Sun, Black Hole, Roche accretion bridge, and inner planets
+    this.camera.position.set(16, 54, 108);
+    this.controls.target.set(8, 0, 4);
+    this.controls.update();
+  }
+
+  resetBlackHoleCatastrophe(): void {
+    this.catastrophe?.reset();
+    this.setShowOrbits(this.showOrbits);
+    this.resetOverview();
+  }
+
   setPlaying(playing: boolean): void {
     this.isPlaying = playing;
   }
@@ -629,6 +676,8 @@ export class SolarOverviewScene extends BaseScene {
       this.sunShaderMat.uniforms.uTime.value = elapsed;
     }
 
+    const catastropheActive = Boolean(this.catastrophe?.isActive());
+
     if (this.isPlaying) {
       const simDelta = dt * this.speedMultiplier;
       this.bodies.forEach((b) => {
@@ -636,7 +685,7 @@ export class SolarOverviewScene extends BaseScene {
         if (b.cloudMesh) {
           b.cloudMesh.rotation.y += b.data.rotationSpeed * 1.32 * (dt * 60) * this.speedMultiplier;
         }
-        if (b.data.distance > 0) {
+        if (!catastropheActive && b.data.distance > 0) {
           b.angle += b.data.orbitSpeed * simDelta * 0.45;
           b.group.position.set(
             Math.cos(b.angle) * b.data.distance,
@@ -647,6 +696,10 @@ export class SolarOverviewScene extends BaseScene {
       });
 
       this.asteroidBeltGroup.rotation.y += 0.025 * simDelta;
+    }
+
+    if (catastropheActive && this.catastrophe) {
+      this.catastrophe.update(this.isPlaying ? dt : 0, elapsed, this.speedMultiplier);
     }
 
     this.scene.updateMatrixWorld(true);
@@ -705,6 +758,11 @@ export class SolarOverviewScene extends BaseScene {
     const halfH = window.innerHeight * 0.5;
 
     this.bodies.forEach((b) => {
+      if (!b.group.visible) {
+        b.labelEl.style.opacity = '0';
+        b.labelEl.style.pointerEvents = 'none';
+        return;
+      }
       b.group.getWorldPosition(this.labelWorldPos);
       this.labelWorldPos.y += b.data.radius * 1.15;
       this.labelWorldPos.project(this.camera);
@@ -773,10 +831,15 @@ export class SolarOverviewScene extends BaseScene {
     }
 
     this.sunShaderMat = null;
+    this.earthShaderMat = null;
+    this.sunGlowSprite = null;
     this.saturnRingMat = null;
 
     this.solarStorm?.dispose();
     this.solarStorm = null;
+
+    this.catastrophe?.dispose();
+    this.catastrophe = null;
 
     disposeObject3D(this.scene, this.context.assetLoader.getCachedTextures());
   }

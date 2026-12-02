@@ -1,9 +1,27 @@
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import type { QualityManager, QualityTier } from './QualityManager';
+import lensingVertShader from '../shaders/gravitationalLensing.vert.glsl?raw';
+import lensingFragShader from '../shaders/gravitationalLensing.frag.glsl?raw';
+
+export interface SceneBloomOverride {
+  forceBloom: boolean;
+  strength?: number;
+  radius?: number;
+  threshold?: number;
+}
+
+export interface ScreenLensingState {
+  active: boolean;
+  x: number;
+  y: number;
+  radius: number;
+  strength: number;
+}
 
 export interface ContextNoticePayload {
   visible: boolean;
@@ -92,7 +110,12 @@ export class Engine {
   private composer: EffectComposer | null = null;
   private renderTarget: THREE.WebGLRenderTarget | null = null;
   private renderPass: RenderPass | null = null;
+  private lensingPass: ShaderPass | null = null;
   private bloomPass: UnrealBloomPass | null = null;
+  private outputPass: OutputPass | null = null;
+
+  private bloomOverride: SceneBloomOverride | null = null;
+  private lensingState: ScreenLensingState | null = null;
 
   private rafId: number | null = null;
   private isContextLost = false;
@@ -150,6 +173,46 @@ export class Engine {
     return this.renderer?.capabilities.getMaxAnisotropy() ?? 4;
   }
 
+  private isComposerActive(): boolean {
+    return Boolean(
+      this.bloomOverride?.forceBloom ||
+        this.qualityManager.getConfig().enableBloom ||
+        this.lensingState?.active,
+    );
+  }
+
+  setSceneBloomOverride(opts: SceneBloomOverride | null): void {
+    this.bloomOverride = opts;
+    this.applyQualitySettings();
+  }
+
+  setScreenLensing(state: ScreenLensingState | null): void {
+    const prevActive = Boolean(this.lensingState?.active);
+    const nextActive = Boolean(state?.active);
+    this.lensingState = state && state.active ? { ...state } : null;
+
+    if (prevActive !== nextActive) {
+      this.applyQualitySettings();
+    }
+    if (this.lensingPass) {
+      this.syncLensingUniforms();
+    }
+  }
+
+  private syncLensingUniforms(): void {
+    if (!this.lensingPass) return;
+    const u = this.lensingPass.uniforms;
+    const active = Boolean(this.lensingState?.active);
+    this.lensingPass.enabled = active;
+    u.uActive.value = active ? 1.0 : 0.0;
+    u.uAspect.value = window.innerWidth / Math.max(1, window.innerHeight);
+    if (this.lensingState && active) {
+      u.uCenter.value.set(this.lensingState.x, this.lensingState.y);
+      u.uRadius.value = this.lensingState.radius;
+      u.uStrength.value = this.lensingState.strength;
+    }
+  }
+
   setActiveScene(scene: THREE.Scene, camera: THREE.Camera): void {
     this.activeScene = scene;
     this.activeCamera = camera;
@@ -159,7 +222,7 @@ export class Engine {
       this.renderPass.camera = camera;
     }
 
-    if (this.qualityManager.getConfig().enableBloom && !this.composer) {
+    if (this.isComposerActive() && !this.composer) {
       this.initComposer();
     }
   }
@@ -198,19 +261,48 @@ export class Engine {
     this.composer.setSize(width, height);
 
     this.renderPass = new RenderPass(this.activeScene, this.activeCamera);
-    // Threshold > 1.02 ensures only HDR emissive surfaces (Sun plasma / corona) bloom.
-    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(width, height), 0.55, 0.45, 1.02);
-    const outputPass = new OutputPass();
+    this.lensingPass = new ShaderPass({
+      uniforms: {
+        tDiffuse: { value: null },
+        uCenter: { value: new THREE.Vector2(0.5, 0.5) },
+        uRadius: { value: 0.04 },
+        uStrength: { value: 0.9 },
+        uAspect: { value: width / Math.max(1, height) },
+        uActive: { value: 0.0 },
+      },
+      vertexShader: lensingVertShader,
+      fragmentShader: lensingFragShader,
+    });
+    this.syncLensingUniforms();
+
+    // Threshold > 1.02 ensures only HDR emissive surfaces (Sun plasma / corona) bloom by default.
+    const strength = this.bloomOverride?.strength ?? 0.55;
+    const radius = this.bloomOverride?.radius ?? 0.45;
+    const threshold = this.bloomOverride?.threshold ?? 1.02;
+    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(width, height), strength, radius, threshold);
+    this.bloomPass.enabled = Boolean(
+      this.bloomOverride?.forceBloom || this.qualityManager.getConfig().enableBloom,
+    );
+    this.outputPass = new OutputPass();
 
     this.composer.addPass(this.renderPass);
+    this.composer.addPass(this.lensingPass);
     this.composer.addPass(this.bloomPass);
-    this.composer.addPass(outputPass);
+    this.composer.addPass(this.outputPass);
   }
 
   private disposeComposer(): void {
+    if (this.lensingPass) {
+      this.lensingPass.dispose();
+      this.lensingPass = null;
+    }
     if (this.bloomPass) {
       this.bloomPass.dispose();
       this.bloomPass = null;
+    }
+    if (this.outputPass) {
+      this.outputPass.dispose();
+      this.outputPass = null;
     }
     if (this.composer) {
       this.composer.dispose();
@@ -233,13 +325,20 @@ export class Engine {
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(width, height);
 
-    if (config.enableBloom) {
+    if (this.isComposerActive()) {
       if (!this.composer) {
         this.initComposer();
       } else {
         this.composer.setPixelRatio(dpr);
         this.composer.setSize(width, height);
         this.bloomPass?.setSize(width, height);
+        if (this.bloomPass) {
+          this.bloomPass.enabled = Boolean(this.bloomOverride?.forceBloom || config.enableBloom);
+          this.bloomPass.strength = this.bloomOverride?.strength ?? 0.55;
+          this.bloomPass.radius = this.bloomOverride?.radius ?? 0.45;
+          this.bloomPass.threshold = this.bloomOverride?.threshold ?? 1.02;
+        }
+        this.syncLensingUniforms();
       }
     } else if (this.composer) {
       this.disposeComposer();
@@ -263,10 +362,13 @@ export class Engine {
       this.renderer.setPixelRatio(dpr);
       this.renderer.setSize(width, height);
     }
-    if (this.composer && this.qualityManager.getConfig().enableBloom) {
+    if (this.composer && this.isComposerActive()) {
       this.composer.setPixelRatio(dpr);
       this.composer.setSize(width, height);
       this.bloomPass?.setSize(width, height);
+      if (this.lensingPass) {
+        this.lensingPass.uniforms.uAspect.value = width / Math.max(1, height);
+      }
     }
     this.callbacks.onResize?.(width, height);
   };
@@ -319,7 +421,7 @@ export class Engine {
     this.callbacks.onFrame?.(dt, elapsed);
 
     if (this.activeScene && this.activeCamera) {
-      if (this.qualityManager.getConfig().enableBloom && this.composer) {
+      if (this.isComposerActive() && this.composer) {
         this.composer.render();
       } else {
         this.renderer.render(this.activeScene, this.activeCamera);

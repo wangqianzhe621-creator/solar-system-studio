@@ -6,9 +6,11 @@ import { SceneManager } from './core/SceneManager';
 import type { DiveBodyId } from './data/atmosphereData';
 import { GasGiantDiveScene } from './scenes/GasGiantDiveScene';
 import { InteriorCutawayScene } from './scenes/InteriorCutawayScene';
+import { BlackHoleScene } from './scenes/BlackHoleScene';
 import { MarsSurfaceScene } from './scenes/MarsSurfaceScene';
 import { SkySwapScene } from './scenes/SkySwapScene';
 import { SolarOverviewScene } from './scenes/SolarOverviewScene';
+import { BlackHolePanel } from './ui/BlackHolePanel';
 import { HudController } from './ui/HudController';
 import { InfoCard } from './ui/InfoCard';
 import { SkySwapPanel } from './ui/SkySwapPanel';
@@ -37,6 +39,7 @@ async function bootstrap(): Promise<void> {
   let divePanel!: DiveTelemetryController;
   let marsPanel!: MarsTelemetryController;
   let skySwapPanel!: SkySwapPanel;
+  let blackHolePanel!: BlackHolePanel;
 
   const engine = new Engine(container, qualityManager, {
     onFrame: (dt, elapsed) => {
@@ -86,6 +89,7 @@ async function bootstrap(): Promise<void> {
     divePanel.setVisible(false);
     marsPanel.setVisible(false);
     skySwapPanel.setVisible(false);
+    blackHolePanel.setVisible(false);
     hud.setSceneMode('overview');
     await sceneManager.switchTo('overview', bodyId ? { bodyId } : undefined);
   };
@@ -95,6 +99,7 @@ async function bootstrap(): Promise<void> {
     divePanel.setVisible(false);
     marsPanel.setVisible(false);
     skySwapPanel.setVisible(false);
+    blackHolePanel.setVisible(false);
     hud.setSceneMode('interior');
     telemetryPanel.setVisible(true);
     await sceneManager.switchTo('interior', { bodyId });
@@ -105,6 +110,7 @@ async function bootstrap(): Promise<void> {
     telemetryPanel.setVisible(false);
     marsPanel.setVisible(false);
     skySwapPanel.setVisible(false);
+    blackHolePanel.setVisible(false);
     hud.setSceneMode('dive');
     divePanel.setVisible(true);
     await sceneManager.switchTo('dive', { bodyId });
@@ -115,6 +121,7 @@ async function bootstrap(): Promise<void> {
     telemetryPanel.setVisible(false);
     divePanel.setVisible(false);
     skySwapPanel.setVisible(false);
+    blackHolePanel.setVisible(false);
     hud.setSceneMode('mars');
     marsPanel.setVisible(true);
     await sceneManager.switchTo('mars', { bodyId: 'mars' });
@@ -129,9 +136,25 @@ async function bootstrap(): Promise<void> {
     telemetryPanel.setVisible(false);
     divePanel.setVisible(false);
     marsPanel.setVisible(false);
+    blackHolePanel.setVisible(false);
     hud.setSceneMode('skyswap');
     skySwapPanel.setVisible(true);
     await sceneManager.switchTo('skyswap');
+  };
+
+  const enterBlackHoleScene = async (): Promise<void> => {
+    if (sceneManager.getCurrentSceneId() === 'blackhole') {
+      void enterOverviewScene();
+      return;
+    }
+    infoCard.hide();
+    telemetryPanel.setVisible(false);
+    divePanel.setVisible(false);
+    marsPanel.setVisible(false);
+    skySwapPanel.setVisible(false);
+    hud.setSceneMode('blackhole');
+    blackHolePanel.setVisible(true);
+    await sceneManager.switchTo('blackhole');
   };
 
   telemetryPanel = new TelemetryPanel({
@@ -260,6 +283,42 @@ async function bootstrap(): Promise<void> {
     },
   });
 
+  blackHolePanel = new BlackHolePanel({
+    onSpinChange: (spin) => {
+      const active = sceneManager.getActiveScene();
+      if (active instanceof BlackHoleScene) {
+        active.setSpin(spin);
+      }
+    },
+    onDensityChange: (density) => {
+      const active = sceneManager.getActiveScene();
+      if (active instanceof BlackHoleScene) {
+        active.setDiskDensity(density);
+      }
+    },
+    onToggleJets: (show) => {
+      const active = sceneManager.getActiveScene();
+      if (active instanceof BlackHoleScene) {
+        active.setShowJets(show);
+      }
+    },
+    onPlunge: () => {
+      const active = sceneManager.getActiveScene();
+      if (active instanceof BlackHoleScene) {
+        active.startHorizonPlunge();
+      }
+    },
+    onOrbitReset: () => {
+      const active = sceneManager.getActiveScene();
+      if (active instanceof BlackHoleScene) {
+        active.resetOrbit();
+      }
+    },
+    onReturnOverview: () => {
+      void enterOverviewScene();
+    },
+  });
+
   hud = new HudController(qualityManager, {
     onSelectBody: (id) => {
       const active = sceneManager.getActiveScene();
@@ -282,6 +341,21 @@ async function bootstrap(): Promise<void> {
     onEnterSkySwap: () => {
       void enterSkySwapScene();
     },
+    onEnterBlackHole: () => {
+      void enterBlackHoleScene();
+    },
+    onTriggerCatastrophe: (preset) => {
+      const active = sceneManager.getActiveScene();
+      if (active instanceof SolarOverviewScene) {
+        active.triggerBlackHoleCatastrophe(preset);
+      }
+    },
+    onResetCatastrophe: () => {
+      const active = sceneManager.getActiveScene();
+      if (active instanceof SolarOverviewScene) {
+        active.resetBlackHoleCatastrophe();
+      }
+    },
     onEscape: () => {
       const active = sceneManager.getActiveScene();
       if (active instanceof InteriorCutawayScene) {
@@ -290,7 +364,7 @@ async function bootstrap(): Promise<void> {
         void enterOverviewScene(active.getBodyId());
       } else if (active instanceof MarsSurfaceScene) {
         void enterOverviewScene('mars');
-      } else if (active instanceof SkySwapScene) {
+      } else if (active instanceof SkySwapScene || active instanceof BlackHoleScene) {
         void enterOverviewScene();
       } else if (active instanceof SolarOverviewScene) {
         active.resetOverview();
@@ -319,6 +393,9 @@ async function bootstrap(): Promise<void> {
       },
       onSolarStormStateChange: (active, phaseText) => {
         hud.setSolarStormState(active, phaseText);
+      },
+      onCatastropheUpdate: (snapshot) => {
+        hud.updateCatastropheState(snapshot);
       },
     });
   });
@@ -363,6 +440,14 @@ async function bootstrap(): Promise<void> {
     return new SkySwapScene({
       onTelemetry: (snapshot) => {
         skySwapPanel.update(snapshot);
+      },
+    });
+  });
+
+  sceneManager.register('blackhole', () => {
+    return new BlackHoleScene({
+      onTelemetry: (snapshot) => {
+        blackHolePanel.update(snapshot);
       },
     });
   });

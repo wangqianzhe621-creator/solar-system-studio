@@ -3,7 +3,7 @@ import type { AssetLoader } from '../core/AssetLoader';
 import type { Engine } from '../core/Engine';
 import type { QualityManager, QualityTier } from '../core/QualityManager';
 
-export type SceneId = 'overview' | 'interior' | 'dive' | 'mars' | 'skyswap';
+export type SceneId = 'overview' | 'interior' | 'dive' | 'mars' | 'skyswap' | 'blackhole';
 
 export interface SceneSwitchParams {
   bodyId?: string;

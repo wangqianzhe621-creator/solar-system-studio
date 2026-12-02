@@ -5,6 +5,7 @@ uniform sampler2D uNormalMap;
 uniform sampler2D uSpecularMap;
 uniform float uHasNormalMap;
 uniform float uNormalScale;
+uniform float uFreezeFactor;
 
 varying vec2 vUv;
 varying vec3 vWorldPosition;
@@ -64,11 +65,18 @@ void main() {
   float spec = pow(max(dot(N, H), 0.0), 44.0) * specMask * smoothstep(-0.02, 0.28, geomDot);
   vec3 specColor = vec3(1.0, 0.96, 0.88) * spec * 0.62;
 
-  // City lights softly emerging on the night hemisphere
+  // City lights softly emerging on the night hemisphere (dimmed when frozen)
   float nightMask = smoothstep(0.10, -0.20, geomDot);
-  vec3 nightEmission = nightLights * vec3(1.15, 0.95, 0.72) * nightMask * 1.35;
+  float cityFade = 1.0 - smoothstep(0.15, 0.85, uFreezeFactor);
+  vec3 nightEmission = nightLights * vec3(1.15, 0.95, 0.72) * nightMask * 1.35 * cityFade;
 
   vec3 color = mix(dayAlbedo * 0.035, dayLit, dayTerm) + limbScatter + twilightTint + specColor + nightEmission;
+
+  if (uFreezeFactor > 0.001) {
+    float lum = dot(color, vec3(0.299, 0.587, 0.114));
+    vec3 frozenCol = mix(vec3(0.12, 0.24, 0.44), vec3(0.55, 0.82, 1.05), clamp(lum * 1.35, 0.0, 1.0));
+    color = mix(color, frozenCol * 0.78, clamp(uFreezeFactor, 0.0, 1.0));
+  }
 
   gl_FragColor = vec4(color, 1.0);
   #include <tonemapping_fragment>

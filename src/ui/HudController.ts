@@ -2,6 +2,10 @@ import { CELESTIAL_DATA } from '../data/celestialData';
 import type { EngineStats } from '../core/Engine';
 import { QUALITY_CONFIGS, type QualityManager, type QualityTier } from '../core/QualityManager';
 import type { OverviewSettingsSnapshot } from '../scenes/SolarOverviewScene';
+import type {
+  BlackHolePresetId,
+  CatastropheStateSnapshot,
+} from '../simulation/BlackHoleCatastrophe';
 
 import type { SceneId } from '../scenes/BaseScene';
 
@@ -10,6 +14,9 @@ export interface HudCallbacks {
   onResetOverview: () => void;
   onTriggerSolarStorm?: () => void;
   onEnterSkySwap?: () => void;
+  onEnterBlackHole?: () => void;
+  onTriggerCatastrophe?: (preset: BlackHolePresetId) => void;
+  onResetCatastrophe?: () => void;
   onEscape?: () => void;
   onSettingsChange: (settings: OverviewSettingsSnapshot) => void;
 }
@@ -32,6 +39,15 @@ export class HudController {
   private readonly btnSolarStorm: HTMLButtonElement;
   private readonly btnSolarStormLabel: HTMLElement;
   private readonly btnSkySwapEntry: HTMLButtonElement;
+  private readonly btnBlackHoleEntry: HTMLButtonElement;
+  private readonly btnBhCatastrophe: HTMLButtonElement;
+  private readonly catastrophePanel: HTMLElement;
+  private readonly catastropheCloseBtn: HTMLButtonElement;
+  private readonly catastropheResetBtn: HTMLButtonElement;
+  private readonly catastropheSunPctEl: HTMLElement;
+  private readonly catastropheCountsEl: HTMLElement;
+  private readonly catastropheLogEl: HTMLElement;
+  private readonly bhPresetButtons: HTMLButtonElement[];
   private readonly btnOrbits: HTMLButtonElement;
   private readonly btnLabels: HTMLButtonElement;
   private readonly btnAsteroids: HTMLButtonElement;
@@ -49,6 +65,7 @@ export class HudController {
   private readonly unsubscribeQuality: () => void;
 
   private currentSceneMode: SceneId = 'overview';
+  private catastropheActive = false;
 
   private state: OverviewSettingsSnapshot = {
     isPlaying: true,
@@ -76,6 +93,17 @@ export class HudController {
     this.btnSolarStorm = document.getElementById('btn-solar-storm') as HTMLButtonElement;
     this.btnSolarStormLabel = document.getElementById('btn-solar-storm-label')!;
     this.btnSkySwapEntry = document.getElementById('btn-sky-swap-entry') as HTMLButtonElement;
+    this.btnBlackHoleEntry = document.getElementById('btn-black-hole-entry') as HTMLButtonElement;
+    this.btnBhCatastrophe = document.getElementById('btn-bh-catastrophe') as HTMLButtonElement;
+    this.catastrophePanel = document.getElementById('catastrophe-panel')!;
+    this.catastropheCloseBtn = document.getElementById('btn-bh-close-panel') as HTMLButtonElement;
+    this.catastropheResetBtn = document.getElementById('btn-bh-reset') as HTMLButtonElement;
+    this.catastropheSunPctEl = document.getElementById('catastrophe-sun-pct')!;
+    this.catastropheCountsEl = document.getElementById('catastrophe-counts')!;
+    this.catastropheLogEl = document.getElementById('catastrophe-log')!;
+    this.bhPresetButtons = Array.from(
+      document.querySelectorAll<HTMLButtonElement>('[data-bh-preset]'),
+    );
     this.btnOrbits = document.getElementById('btn-orbits') as HTMLButtonElement;
     this.btnLabels = document.getElementById('btn-labels') as HTMLButtonElement;
     this.btnAsteroids = document.getElementById('btn-asteroids') as HTMLButtonElement;
@@ -121,6 +149,19 @@ export class HudController {
     this.btnOverview.addEventListener('click', this.handleOverviewClick);
     this.btnSolarStorm.addEventListener('click', this.handleSolarStormClick);
     this.btnSkySwapEntry.addEventListener('click', this.handleSkySwapClick);
+    this.btnBlackHoleEntry.addEventListener('click', this.handleBlackHoleClick);
+    this.btnBhCatastrophe.addEventListener('click', this.handleBhCatastropheClick);
+    this.catastropheCloseBtn.addEventListener('click', this.handleCloseCatastrophePanel);
+    this.catastropheResetBtn.addEventListener('click', this.handleResetCatastropheClick);
+    for (const btn of this.bhPresetButtons) {
+      btn.addEventListener('click', () => {
+        const preset = btn.dataset.bhPreset as BlackHolePresetId | undefined;
+        if (preset) {
+          this.catastrophePanel.classList.remove('hidden');
+          this.callbacks.onTriggerCatastrophe?.(preset);
+        }
+      });
+    }
     this.btnOrbits.addEventListener('click', this.handleOrbitsToggle);
     this.btnLabels.addEventListener('click', this.handleLabelsToggle);
     this.btnAsteroids.addEventListener('click', this.handleAsteroidsToggle);
@@ -180,6 +221,32 @@ export class HudController {
 
   private readonly handleSkySwapClick = (): void => {
     this.callbacks.onEnterSkySwap?.();
+  };
+
+  private readonly handleBlackHoleClick = (): void => {
+    this.callbacks.onEnterBlackHole?.();
+  };
+
+  private readonly handleBhCatastropheClick = (): void => {
+    const isHidden = this.catastrophePanel.classList.contains('hidden');
+    if (isHidden) {
+      this.catastrophePanel.classList.remove('hidden');
+      if (!this.catastropheActive) {
+        this.callbacks.onTriggerCatastrophe?.('intermediate');
+      }
+    } else if (!this.catastropheActive) {
+      this.catastrophePanel.classList.add('hidden');
+    } else {
+      this.catastrophePanel.classList.remove('hidden');
+    }
+  };
+
+  private readonly handleCloseCatastrophePanel = (): void => {
+    this.catastrophePanel.classList.add('hidden');
+  };
+
+  private readonly handleResetCatastropheClick = (): void => {
+    this.callbacks.onResetCatastrophe?.();
   };
 
   private readonly handleOrbitsToggle = (): void => {
@@ -253,13 +320,54 @@ export class HudController {
     this.currentSceneMode = mode;
     const isOverview = mode === 'overview';
     const isSkySwap = mode === 'skyswap';
+    const isBlackHole = mode === 'blackhole';
     this.overviewDock.classList.toggle('hidden', !isOverview);
     this.shortcutHint.classList.toggle('hidden', !isOverview);
     this.shortcutHint.classList.toggle('sm:block', isOverview);
+    if (!isOverview) {
+      this.catastrophePanel.classList.add('hidden');
+    }
     this.labelsLayer.style.display = isOverview && this.state.showLabels ? 'block' : 'none';
     this.btnSkySwapEntry.classList.toggle('bg-indigo-500/40', isSkySwap);
     this.btnSkySwapEntry.classList.toggle('border-indigo-300/75', isSkySwap);
     this.btnSkySwapEntry.classList.toggle('text-white', isSkySwap);
+    this.btnBlackHoleEntry.classList.toggle('bg-violet-500/45', isBlackHole);
+    this.btnBlackHoleEntry.classList.toggle('border-violet-300/80', isBlackHole);
+    this.btnBlackHoleEntry.classList.toggle('text-white', isBlackHole);
+  }
+
+  updateCatastropheState(snapshot: CatastropheStateSnapshot): void {
+    this.catastropheActive = snapshot.active;
+    this.catastropheSunPctEl.textContent = `${snapshot.sunRadiusPercent}%`;
+    this.catastropheCountsEl.textContent = `${snapshot.shreddedCount} / ${snapshot.frozenCount}`;
+
+    this.btnBhCatastrophe.classList.toggle('bg-fuchsia-500/35', snapshot.active);
+    this.btnBhCatastrophe.classList.toggle('border-fuchsia-300/80', snapshot.active);
+    this.btnBhCatastrophe.classList.toggle('animate-pulse', snapshot.active);
+
+    for (const btn of this.bhPresetButtons) {
+      const isSelected = snapshot.active && btn.dataset.bhPreset === snapshot.presetId;
+      btn.classList.toggle('border-violet-300', isSelected);
+      btn.classList.toggle('bg-violet-500/40', isSelected);
+    }
+
+    if (snapshot.events.length === 0) {
+      this.catastropheLogEl.innerHTML =
+        '<div class="text-slate-400">太阳系已恢复稳定轨道。选择质量预设再次释放黑洞。</div>';
+      return;
+    }
+
+    this.catastropheLogEl.innerHTML = snapshot.events
+      .map((ev) => {
+        const cls =
+          ev.severity === 'danger'
+            ? 'text-rose-300'
+            : ev.severity === 'warn'
+              ? 'text-amber-300'
+              : 'text-sky-300';
+        return `<div class="${cls} leading-snug"><span class="font-display text-[10px] text-slate-500 mr-1">[${ev.timeSec.toFixed(1)}s]</span>${ev.message}</div>`;
+      })
+      .join('');
   }
 
   setOverviewDockVisible(visible: boolean): void {
@@ -302,6 +410,10 @@ export class HudController {
     this.btnOverview.removeEventListener('click', this.handleOverviewClick);
     this.btnSolarStorm.removeEventListener('click', this.handleSolarStormClick);
     this.btnSkySwapEntry.removeEventListener('click', this.handleSkySwapClick);
+    this.btnBlackHoleEntry.removeEventListener('click', this.handleBlackHoleClick);
+    this.btnBhCatastrophe.removeEventListener('click', this.handleBhCatastropheClick);
+    this.catastropheCloseBtn.removeEventListener('click', this.handleCloseCatastrophePanel);
+    this.catastropheResetBtn.removeEventListener('click', this.handleResetCatastropheClick);
     this.btnOrbits.removeEventListener('click', this.handleOrbitsToggle);
     this.btnLabels.removeEventListener('click', this.handleLabelsToggle);
     this.btnAsteroids.removeEventListener('click', this.handleAsteroidsToggle);
