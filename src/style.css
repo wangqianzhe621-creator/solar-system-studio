@@ -1,0 +1,232 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: #02040a;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  color: #e2e8f0;
+}
+
+.font-display {
+  font-family: 'Orbitron', ui-monospace, SFMono-Regular, monospace;
+}
+
+#canvas-container {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  cursor: grab;
+}
+
+#canvas-container:active {
+  cursor: grabbing;
+}
+
+.glass-panel {
+  background: rgba(8, 13, 26, 0.68);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+#labels-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 10;
+  overflow: hidden;
+}
+
+.planet-label {
+  position: absolute;
+  transform: translate(-50%, -140%);
+  pointer-events: auto;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 9999px;
+  background: rgba(6, 11, 23, 0.65);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  backdrop-filter: blur(6px);
+  color: #e2e8f0;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  transition: background 0.2s, border-color 0.2s, transform 0.2s, opacity 0.25s;
+  will-change: left, top, opacity;
+}
+
+.planet-label:hover {
+  background: rgba(30, 58, 138, 0.75);
+  border-color: rgba(56, 189, 248, 0.8);
+  transform: translate(-50%, -150%) scale(1.06);
+  z-index: 20;
+}
+
+.planet-label.active {
+  background: rgba(14, 116, 144, 0.78);
+  border-color: rgba(56, 189, 248, 0.95);
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.45);
+}
+
+.planet-label .dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  background: rgba(148, 163, 184, 0.22);
+  height: 4px;
+  border-radius: 9999px;
+  outline: none;
+}
+
+input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #38bdf8;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.8);
+  cursor: pointer;
+  transition: transform 0.15s;
+}
+
+input[type='range']::-webkit-slider-thumb:hover {
+  transform: scale(1.2);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+#info-card {
+  transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.35s ease;
+}
+
+#info-card.hidden-card {
+  transform: translateX(115%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.hud-element {
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+
+body.pure-mode .hud-element,
+body.pure-mode #labels-layer {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+#restore-hud-btn {
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+body:not(.pure-mode) #restore-hud-btn {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(16px);
+}
+
+.quality-tier-btn.active {
+  background: rgba(56, 189, 248, 0.22);
+  color: #7dd3fc;
+  box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.45);
+}
+
+#scene-fade-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  background: #02040a;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease;
+}
+
+#scene-fade-overlay.active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+#loading-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at center, rgba(10, 22, 46, 0.96) 0%, #02040a 72%);
+  transition: opacity 0.45s ease, visibility 0.45s ease;
+}
+
+#loading-screen.fade-out {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.orbit-spinner {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.orbit-core {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fde68a 0%, #f59e0b 70%, #b45309 100%);
+  box-shadow: 0 0 18px rgba(245, 158, 11, 0.85);
+}
+
+.orbit-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(56, 189, 248, 0.22);
+  border-top-color: #38bdf8;
+  animation: orbitSpin 1.1s linear infinite;
+}
+
+@keyframes orbitSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}

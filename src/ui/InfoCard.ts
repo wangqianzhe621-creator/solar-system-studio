@@ -1,0 +1,174 @@
+import type { CelestialBodyData } from '../data/celestialData';
+
+export interface InfoCardCallbacks {
+  onClose?: () => void;
+  onOverview: () => void;
+  onEnterInterior?: (bodyId: string) => void;
+  onEnterDive?: (bodyId: string) => void;
+  onEnterLanding?: (bodyId: string) => void;
+}
+
+interface ExploreActionConfig {
+  key: 'interior' | 'dive' | 'landing';
+  label: string;
+  stageTag: string;
+  iconSvg: string;
+  enabled: boolean;
+}
+
+export class InfoCard {
+  private readonly cardEl: HTMLElement;
+  private readonly dotEl: HTMLElement;
+  private readonly nameCnEl: HTMLElement;
+  private readonly nameEnEl: HTMLElement;
+  private readonly typeEl: HTMLElement;
+  private readonly diameterEl: HTMLElement;
+  private readonly distanceEl: HTMLElement;
+  private readonly orbitEl: HTMLElement;
+  private readonly rotationEl: HTMLElement;
+  private readonly tempEl: HTMLElement;
+  private readonly descEl: HTMLElement;
+  private readonly deepSectionEl: HTMLElement;
+  private readonly deepListEl: HTMLElement;
+  private readonly closeBtn: HTMLButtonElement;
+  private readonly overviewBtn: HTMLButtonElement;
+
+  private readonly callbacks: InfoCardCallbacks;
+
+  constructor(callbacks: InfoCardCallbacks) {
+    this.callbacks = callbacks;
+
+    this.cardEl = document.getElementById('info-card')!;
+    this.dotEl = document.getElementById('card-dot')!;
+    this.nameCnEl = document.getElementById('card-name-cn')!;
+    this.nameEnEl = document.getElementById('card-name-en')!;
+    this.typeEl = document.getElementById('card-type')!;
+    this.diameterEl = document.getElementById('card-diameter')!;
+    this.distanceEl = document.getElementById('card-distance')!;
+    this.orbitEl = document.getElementById('card-orbit')!;
+    this.rotationEl = document.getElementById('card-rotation')!;
+    this.tempEl = document.getElementById('card-temp')!;
+    this.descEl = document.getElementById('card-desc')!;
+    this.deepSectionEl = document.getElementById('card-deep-explore-section')!;
+    this.deepListEl = document.getElementById('card-deep-explore-list')!;
+    this.closeBtn = document.getElementById('close-card-btn') as HTMLButtonElement;
+    this.overviewBtn = document.getElementById('card-overview-btn') as HTMLButtonElement;
+
+    this.closeBtn.addEventListener('click', this.handleClose);
+    this.overviewBtn.addEventListener('click', this.handleOverview);
+  }
+
+  private readonly handleClose = (): void => {
+    this.hide();
+    this.callbacks.onClose?.();
+  };
+
+  private readonly handleOverview = (): void => {
+    this.callbacks.onOverview();
+  };
+
+  show(body: CelestialBodyData | null): void {
+    if (!body) {
+      this.hide();
+      return;
+    }
+
+    this.dotEl.style.background = body.color;
+    this.nameCnEl.textContent = body.nameCn;
+    this.nameEnEl.textContent = body.nameEn;
+    this.typeEl.textContent = body.type;
+    this.diameterEl.textContent = body.diameter;
+    this.distanceEl.textContent = body.au;
+    this.orbitEl.textContent = body.orbitPeriod;
+    this.rotationEl.textContent = body.rotationPeriod;
+    this.tempEl.textContent = body.temp;
+    this.descEl.textContent = body.desc;
+
+    this.renderDeepExploreButtons(body);
+    this.cardEl.classList.remove('hidden-card');
+  }
+
+  hide(): void {
+    this.cardEl.classList.add('hidden-card');
+  }
+
+  private renderDeepExploreButtons(body: CelestialBodyData): void {
+    const actions: ExploreActionConfig[] = [];
+
+    if (body.capabilities.interior) {
+      actions.push({
+        key: 'interior',
+        label: '进入内部剖面',
+        stageTag: '阶段 2 即将开放',
+        enabled: Boolean(this.callbacks.onEnterInterior),
+        iconSvg:
+          '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3a9 9 0 109 9h-9V3z"/></svg>',
+      });
+    }
+
+    if (body.capabilities.dive) {
+      actions.push({
+        key: 'dive',
+        label: '大气层下潜',
+        stageTag: '阶段 3 即将开放',
+        enabled: Boolean(this.callbacks.onEnterDive),
+        iconSvg:
+          '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3"/></svg>',
+      });
+    }
+
+    if (body.capabilities.landing) {
+      actions.push({
+        key: 'landing',
+        label: '着陆火星表面',
+        stageTag: '阶段 4 即将开放',
+        enabled: Boolean(this.callbacks.onEnterLanding),
+        iconSvg:
+          '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>',
+      });
+    }
+
+    this.deepListEl.innerHTML = '';
+    if (actions.length === 0) {
+      this.deepSectionEl.classList.add('hidden');
+      return;
+    }
+
+    this.deepSectionEl.classList.remove('hidden');
+
+    for (const action of actions) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.disabled = !action.enabled;
+
+      if (action.enabled) {
+        btn.className =
+          'w-full px-3 py-2 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/35 text-indigo-200 text-xs font-medium transition flex items-center justify-between cursor-pointer';
+        btn.innerHTML = `
+          <span class="flex items-center gap-2">${action.iconSvg}<span>${action.label}</span></span>
+          <span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-500/25 text-indigo-200">探索</span>
+        `;
+        btn.addEventListener('click', () => {
+          if (action.key === 'interior') this.callbacks.onEnterInterior?.(body.id);
+          if (action.key === 'dive') this.callbacks.onEnterDive?.(body.id);
+          if (action.key === 'landing') this.callbacks.onEnterLanding?.(body.id);
+        });
+      } else {
+        btn.title = `${action.label}（${action.stageTag}）`;
+        btn.className =
+          'w-full px-3 py-2 rounded-xl bg-slate-900/65 border border-slate-800 text-slate-400 text-xs font-medium flex items-center justify-between opacity-75 cursor-not-allowed';
+        btn.innerHTML = `
+          <span class="flex items-center gap-2 text-slate-300/80">${action.iconSvg}<span>${action.label}</span></span>
+          <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800/90 text-slate-400 border border-slate-700/70">${action.stageTag}</span>
+        `;
+      }
+
+      this.deepListEl.appendChild(btn);
+    }
+  }
+
+  dispose(): void {
+    this.closeBtn.removeEventListener('click', this.handleClose);
+    this.overviewBtn.removeEventListener('click', this.handleOverview);
+  }
+}

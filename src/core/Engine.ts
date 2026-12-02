@@ -1,0 +1,351 @@
+import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import type { QualityManager, QualityTier } from './QualityManager';
+
+export interface ContextNoticePayload {
+  visible: boolean;
+  title?: string;
+  message?: string;
+}
+
+export interface EngineStats {
+  fps: number;
+  dpr: number;
+  tier: QualityTier;
+}
+
+export interface EngineCallbacks {
+  onFrame?: (dt: number, elapsed: number) => void;
+  onResize?: (width: number, height: number) => void;
+  onStats?: (stats: EngineStats) => void;
+  onContextNotice?: (notice: ContextNoticePayload) => void;
+}
+
+function createSafeWebGLRenderer(): THREE.WebGLRenderer | null {
+  const attempts: Array<() => THREE.WebGLRenderer> = [
+    () =>
+      new THREE.WebGLRenderer({
+        antialias: true,
+        powerPreference: 'high-performance',
+        failIfMajorPerformanceCaveat: false,
+      }),
+    () =>
+      new THREE.WebGLRenderer({
+        antialias: true,
+        powerPreference: 'default',
+        failIfMajorPerformanceCaveat: false,
+      }),
+    () =>
+      new THREE.WebGLRenderer({
+        antialias: false,
+        powerPreference: 'default',
+        failIfMajorPerformanceCaveat: false,
+      }),
+    () => {
+      const canvas = document.createElement('canvas');
+      const attrs: WebGLContextAttributes = {
+        antialias: false,
+        alpha: false,
+        depth: true,
+        failIfMajorPerformanceCaveat: false,
+      };
+      const gl =
+        (canvas.getContext('webgl2', attrs) as WebGL2RenderingContext | null) ||
+        (canvas.getContext('webgl', attrs) as WebGLRenderingContext | null);
+      if (!gl) {
+        throw new Error('Browser declined WebGL context creation');
+      }
+      return new THREE.WebGLRenderer({ canvas, context: gl, antialias: false });
+    },
+  ];
+
+  let lastError: unknown = null;
+  for (const attempt of attempts) {
+    try {
+      const renderer = attempt();
+      if (renderer.getContext()) {
+        return renderer;
+      }
+    } catch (err) {
+      lastError = err;
+    }
+  }
+  console.error('Failed to initialize WebGLRenderer:', lastError);
+  return null;
+}
+
+export class Engine {
+  private readonly container: HTMLElement;
+  private readonly qualityManager: QualityManager;
+  private readonly callbacks: EngineCallbacks;
+  private readonly clock = new THREE.Clock();
+
+  readonly renderer: THREE.WebGLRenderer | null;
+  private activeScene: THREE.Scene | null = null;
+  private activeCamera: THREE.Camera | null = null;
+
+  private composer: EffectComposer | null = null;
+  private renderTarget: THREE.WebGLRenderTarget | null = null;
+  private renderPass: RenderPass | null = null;
+  private bloomPass: UnrealBloomPass | null = null;
+
+  private rafId: number | null = null;
+  private isContextLost = false;
+  private isPageHidden = document.hidden;
+
+  private lastFrameTime = 0;
+  private frameCount = 0;
+  private statsAccum = 0;
+  private currentFps = 60;
+
+  private readonly unsubscribeQuality: () => void;
+
+  constructor(
+    container: HTMLElement,
+    qualityManager: QualityManager,
+    callbacks: EngineCallbacks = {},
+  ) {
+    this.container = container;
+    this.qualityManager = qualityManager;
+    this.callbacks = callbacks;
+
+    this.renderer = createSafeWebGLRenderer();
+    if (this.renderer) {
+      this.renderer.setSize(window.innerWidth, window.innerHeight);
+      this.renderer.setPixelRatio(this.qualityManager.getEffectiveDpr());
+      this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      this.renderer.toneMappingExposure = 1.08;
+      this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+      this.renderer.domElement.style.transition = 'opacity 0.2s ease';
+      this.container.appendChild(this.renderer.domElement);
+
+      this.renderer.domElement.addEventListener('webglcontextlost', this.handleContextLost);
+      this.renderer.domElement.addEventListener('webglcontextrestored', this.handleContextRestored);
+    } else {
+      this.callbacks.onContextNotice?.({
+        visible: true,
+        title: 'WebGL 渲染上下文不可用',
+        message: '无法初始化硬件 WebGL 上下文，请尝试重启浏览器或点击重试。',
+      });
+    }
+
+    this.unsubscribeQuality = this.qualityManager.onChange(() => {
+      this.applyQualitySettings();
+    });
+
+    window.addEventListener('resize', this.handleResize);
+    document.addEventListener('visibilitychange', this.handleVisibilityChange);
+  }
+
+  get domElement(): HTMLElement {
+    return this.renderer?.domElement ?? this.container;
+  }
+
+  getHardwareMaxAnisotropy(): number {
+    return this.renderer?.capabilities.getMaxAnisotropy() ?? 4;
+  }
+
+  setActiveScene(scene: THREE.Scene, camera: THREE.Camera): void {
+    this.activeScene = scene;
+    this.activeCamera = camera;
+
+    if (this.renderPass) {
+      this.renderPass.scene = scene;
+      this.renderPass.camera = camera;
+    }
+
+    if (this.qualityManager.getConfig().enableBloom && !this.composer) {
+      this.initComposer();
+    }
+  }
+
+  start(): void {
+    if (this.rafId !== null) return;
+    this.lastFrameTime = performance.now();
+    this.clock.getDelta();
+    this.rafId = requestAnimationFrame(this.loop);
+  }
+
+  stop(): void {
+    if (this.rafId !== null) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+  }
+
+  private initComposer(): void {
+    if (!this.renderer || !this.activeScene || !this.activeCamera) return;
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    const dpr = this.qualityManager.getEffectiveDpr();
+
+    this.renderTarget = new THREE.WebGLRenderTarget(
+      Math.max(1, Math.floor(width * dpr)),
+      Math.max(1, Math.floor(height * dpr)),
+      {
+        type: THREE.HalfFloatType,
+        samples: 0,
+      },
+    );
+
+    this.composer = new EffectComposer(this.renderer, this.renderTarget);
+    this.composer.setPixelRatio(dpr);
+    this.composer.setSize(width, height);
+
+    this.renderPass = new RenderPass(this.activeScene, this.activeCamera);
+    // Threshold > 1.02 ensures only HDR emissive surfaces (Sun plasma / corona) bloom.
+    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(width, height), 0.55, 0.45, 1.02);
+    const outputPass = new OutputPass();
+
+    this.composer.addPass(this.renderPass);
+    this.composer.addPass(this.bloomPass);
+    this.composer.addPass(outputPass);
+  }
+
+  private disposeComposer(): void {
+    if (this.bloomPass) {
+      this.bloomPass.dispose();
+      this.bloomPass = null;
+    }
+    if (this.composer) {
+      this.composer.dispose();
+      this.composer = null;
+    }
+    if (this.renderTarget) {
+      this.renderTarget.dispose();
+      this.renderTarget = null;
+    }
+    this.renderPass = null;
+  }
+
+  private applyQualitySettings(): void {
+    if (!this.renderer) return;
+    const config = this.qualityManager.getConfig();
+    const dpr = this.qualityManager.getEffectiveDpr();
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+
+    this.renderer.setPixelRatio(dpr);
+    this.renderer.setSize(width, height);
+
+    if (config.enableBloom) {
+      if (!this.composer) {
+        this.initComposer();
+      } else {
+        this.composer.setPixelRatio(dpr);
+        this.composer.setSize(width, height);
+        this.bloomPass?.setSize(width, height);
+      }
+    } else if (this.composer) {
+      this.disposeComposer();
+    }
+
+    this.callbacks.onStats?.({
+      fps: this.currentFps,
+      dpr,
+      tier: config.tier,
+    });
+  }
+
+  private readonly handleResize = (): void => {
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    const dpr = this.qualityManager.getEffectiveDpr();
+
+    if (this.renderer) {
+      this.renderer.setPixelRatio(dpr);
+      this.renderer.setSize(width, height);
+    }
+    if (this.composer && this.qualityManager.getConfig().enableBloom) {
+      this.composer.setPixelRatio(dpr);
+      this.composer.setSize(width, height);
+      this.bloomPass?.setSize(width, height);
+    }
+    this.callbacks.onResize?.(width, height);
+  };
+
+  private readonly handleVisibilityChange = (): void => {
+    this.isPageHidden = document.hidden;
+    if (!this.isPageHidden) {
+      this.lastFrameTime = performance.now();
+      this.clock.getDelta();
+    }
+  };
+
+  private readonly handleContextLost = (e: Event): void => {
+    e.preventDefault();
+    this.isContextLost = true;
+    if (this.renderer) {
+      this.renderer.domElement.style.opacity = '0';
+    }
+    this.callbacks.onContextNotice?.({
+      visible: true,
+      title: 'WebGL 上下文已暂停（显卡重置）',
+      message: '检测到 GPU 上下文丢失，已暂停渲染以保护浏览器。可等待自动恢复或点击“重试 WebGL”。',
+    });
+  };
+
+  private readonly handleContextRestored = (): void => {
+    this.isContextLost = false;
+    if (this.renderer) {
+      this.renderer.domElement.style.opacity = '1';
+    }
+    this.lastFrameTime = performance.now();
+    this.clock.getDelta();
+    this.callbacks.onContextNotice?.({ visible: false });
+  };
+
+  private readonly loop = (now: number): void => {
+    this.rafId = requestAnimationFrame(this.loop);
+    if (this.isContextLost || this.isPageHidden || !this.renderer) return;
+
+    const maxFps = this.qualityManager.getConfig().maxFps;
+    if (maxFps > 0 && this.lastFrameTime > 0) {
+      const minInterval = 1000 / maxFps - 1.5;
+      if (now - this.lastFrameTime < minInterval) return;
+    }
+    this.lastFrameTime = now;
+
+    const dt = Math.min(this.clock.getDelta(), 0.05);
+    const elapsed = this.clock.getElapsedTime();
+
+    this.callbacks.onFrame?.(dt, elapsed);
+
+    if (this.activeScene && this.activeCamera) {
+      if (this.qualityManager.getConfig().enableBloom && this.composer) {
+        this.composer.render();
+      } else {
+        this.renderer.render(this.activeScene, this.activeCamera);
+      }
+    }
+
+    this.frameCount += 1;
+    this.statsAccum += dt;
+    if (this.statsAccum >= 0.5) {
+      this.currentFps = Math.round(this.frameCount / this.statsAccum);
+      this.frameCount = 0;
+      this.statsAccum = 0;
+      this.callbacks.onStats?.({
+        fps: this.currentFps,
+        dpr: this.qualityManager.getEffectiveDpr(),
+        tier: this.qualityManager.getTier(),
+      });
+    }
+  };
+
+  dispose(): void {
+    this.stop();
+    this.unsubscribeQuality();
+    window.removeEventListener('resize', this.handleResize);
+    document.removeEventListener('visibilitychange', this.handleVisibilityChange);
+    if (this.renderer) {
+      this.renderer.domElement.removeEventListener('webglcontextlost', this.handleContextLost);
+      this.renderer.domElement.removeEventListener('webglcontextrestored', this.handleContextRestored);
+      this.disposeComposer();
+      this.renderer.dispose();
+    }
+  }
+}
