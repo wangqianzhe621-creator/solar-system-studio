@@ -63,6 +63,7 @@ export class HudController {
   private readonly btnAsteroids: HTMLButtonElement;
   private readonly btnPureMode: HTMLButtonElement;
   private readonly btnHeaderPureMode: HTMLButtonElement;
+  private readonly btnBhPureMode: HTMLButtonElement;
   private readonly btnMobileControls: HTMLButtonElement;
   private readonly btnMobileInfo: HTMLButtonElement;
   private readonly btnMobilePure: HTMLButtonElement;
@@ -133,6 +134,7 @@ export class HudController {
     this.btnAsteroids = document.getElementById('btn-asteroids') as HTMLButtonElement;
     this.btnPureMode = document.getElementById('btn-pure-mode') as HTMLButtonElement;
     this.btnHeaderPureMode = document.getElementById('btn-header-pure-mode') as HTMLButtonElement;
+    this.btnBhPureMode = document.getElementById('btn-bh-pure-mode') as HTMLButtonElement;
     this.btnMobileControls = document.getElementById('btn-mobile-controls') as HTMLButtonElement;
     this.btnMobileInfo = document.getElementById('btn-mobile-info') as HTMLButtonElement;
     this.btnMobilePure = document.getElementById('btn-mobile-pure') as HTMLButtonElement;
@@ -201,6 +203,7 @@ export class HudController {
     this.btnAsteroids.addEventListener('click', this.handleAsteroidsToggle);
     this.btnPureMode.addEventListener('click', this.handleEnterPureMode);
     this.btnHeaderPureMode.addEventListener('click', this.handleEnterPureMode);
+    this.btnBhPureMode.addEventListener('click', this.handleEnterPureMode);
     this.btnMobileControls.addEventListener('click', this.handleMobileControlsClick);
     this.btnMobileInfo.addEventListener('click', this.handleMobileInfoClick);
     this.btnMobilePure.addEventListener('click', this.handleEnterPureMode);
@@ -407,6 +410,9 @@ export class HudController {
       if (this.currentSceneMode !== 'overview') return;
       e.preventDefault();
       this.togglePlay();
+    } else if (e.code === 'KeyH' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      document.body.classList.toggle('pure-mode');
     } else if (e.code === 'Escape') {
       if (document.body.classList.contains('pure-mode')) {
         document.body.classList.remove('pure-mode');
@@ -555,6 +561,7 @@ export class HudController {
     this.btnAsteroids.removeEventListener('click', this.handleAsteroidsToggle);
     this.btnPureMode.removeEventListener('click', this.handleEnterPureMode);
     this.btnHeaderPureMode.removeEventListener('click', this.handleEnterPureMode);
+    this.btnBhPureMode.removeEventListener('click', this.handleEnterPureMode);
     this.btnMobileControls.removeEventListener('click', this.handleMobileControlsClick);
     this.btnMobileInfo.removeEventListener('click', this.handleMobileInfoClick);
     this.btnMobilePure.removeEventListener('click', this.handleEnterPureMode);
