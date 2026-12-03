@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:exe": "powershell -ExecutionPolicy Bypass -File scripts/build-windows-exe.ps1",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit"
   },

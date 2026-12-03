@@ -241,7 +241,8 @@ export class AssetLoader {
 
       if (file) {
         try {
-          const tex = await this.loadImageTexture(`/textures/${file}`);
+          const base = import.meta.env.BASE_URL;
+          const tex = await this.loadImageTexture(`${base}textures/${file}`);
           this.configureTexture(tex, spec, maxAnisotropy);
           this.textureCache.set(slot, tex);
           this.diskLoadedSlots.add(slot);
@@ -309,7 +310,7 @@ export class AssetLoader {
     if (!this.hasModel(filename)) {
       throw new Error(`Model "${filename}" is not present in public/models/`);
     }
-    return this.gltfLoader.loadAsync(`/models/${filename}`);
+    return this.gltfLoader.loadAsync(`${import.meta.env.BASE_URL}models/${filename}`);
   }
 
   disposeAll(): void {

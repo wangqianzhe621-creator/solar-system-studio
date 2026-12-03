@@ -65,6 +65,7 @@ function availableAssetsPlugin(): Plugin {
 }
 
 export default defineConfig({
+  base: './',
   plugins: [tailwindcss(), availableAssetsPlugin()],
   server: {
     host: '127.0.0.1',
