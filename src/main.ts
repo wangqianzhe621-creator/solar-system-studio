@@ -61,6 +61,9 @@ async function bootstrap(): Promise<void> {
   });
 
   const infoCard = new InfoCard({
+    onClose: () => {
+      hud.setHasSelectedBody(false);
+    },
     onOverview: () => {
       const active = sceneManager.getActiveScene();
       if (active instanceof SolarOverviewScene) {
@@ -408,6 +411,7 @@ async function bootstrap(): Promise<void> {
       onSelectBody: (body) => {
         infoCard.show(body);
         hud.setSelectedNavBody(body?.id ?? null);
+        hud.setHasSelectedBody(Boolean(body));
       },
       onSolarStormStateChange: (active, phaseText) => {
         hud.setSolarStormState(active, phaseText);

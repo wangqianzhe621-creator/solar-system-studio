@@ -10,6 +10,8 @@ import type {
 
 import type { SceneId } from '../scenes/BaseScene';
 
+export type MobileDrawerState = 'none' | 'controls' | 'info';
+
 export interface HudCallbacks {
   onSelectBody: (id: string) => void;
   onResetOverview: () => void;
@@ -60,6 +62,11 @@ export class HudController {
   private readonly btnLabels: HTMLButtonElement;
   private readonly btnAsteroids: HTMLButtonElement;
   private readonly btnPureMode: HTMLButtonElement;
+  private readonly btnHeaderPureMode: HTMLButtonElement;
+  private readonly btnMobileControls: HTMLButtonElement;
+  private readonly btnMobileInfo: HTMLButtonElement;
+  private readonly btnMobilePure: HTMLButtonElement;
+  private readonly btnMobileReturn: HTMLButtonElement;
   private readonly restoreHudBtn: HTMLButtonElement;
   private readonly qualityButtons: HTMLButtonElement[];
 
@@ -75,6 +82,9 @@ export class HudController {
   private currentSceneMode: SceneId = 'overview';
   private catastropheActive = false;
   private catastropheCamMode: CatastropheCameraMode = 'overview';
+  private mobileDrawer: MobileDrawerState = 'none';
+  private isCompactHud = false;
+  private hasSelectedBody = false;
 
   private state: OverviewSettingsSnapshot = {
     isPlaying: true,
@@ -122,6 +132,11 @@ export class HudController {
     this.btnLabels = document.getElementById('btn-labels') as HTMLButtonElement;
     this.btnAsteroids = document.getElementById('btn-asteroids') as HTMLButtonElement;
     this.btnPureMode = document.getElementById('btn-pure-mode') as HTMLButtonElement;
+    this.btnHeaderPureMode = document.getElementById('btn-header-pure-mode') as HTMLButtonElement;
+    this.btnMobileControls = document.getElementById('btn-mobile-controls') as HTMLButtonElement;
+    this.btnMobileInfo = document.getElementById('btn-mobile-info') as HTMLButtonElement;
+    this.btnMobilePure = document.getElementById('btn-mobile-pure') as HTMLButtonElement;
+    this.btnMobileReturn = document.getElementById('btn-mobile-return') as HTMLButtonElement;
     this.restoreHudBtn = document.getElementById('restore-hud-btn') as HTMLButtonElement;
     this.qualityButtons = Array.from(
       document.querySelectorAll<HTMLButtonElement>('[data-quality-tier]'),
@@ -136,6 +151,9 @@ export class HudController {
     this.buildPlanetNav();
     this.bindEvents();
     this.syncQualityButtons(this.qualityManager.getTier());
+    this.syncCompactViewport();
+    this.setMobileDrawer('none');
+    this.syncMobileInfoButton();
 
     this.unsubscribeQuality = this.qualityManager.onChange((tier) => {
       this.syncQualityButtons(tier);
@@ -182,6 +200,11 @@ export class HudController {
     this.btnLabels.addEventListener('click', this.handleLabelsToggle);
     this.btnAsteroids.addEventListener('click', this.handleAsteroidsToggle);
     this.btnPureMode.addEventListener('click', this.handleEnterPureMode);
+    this.btnHeaderPureMode.addEventListener('click', this.handleEnterPureMode);
+    this.btnMobileControls.addEventListener('click', this.handleMobileControlsClick);
+    this.btnMobileInfo.addEventListener('click', this.handleMobileInfoClick);
+    this.btnMobilePure.addEventListener('click', this.handleEnterPureMode);
+    this.btnMobileReturn.addEventListener('click', this.handleMobileReturnClick);
     this.restoreHudBtn.addEventListener('click', this.handleExitPureMode);
     this.renderNoticeClose.addEventListener('click', this.handleCloseNotice);
     this.renderNoticeReload.addEventListener('click', this.handleReload);
@@ -196,6 +219,8 @@ export class HudController {
     }
 
     window.addEventListener('keydown', this.handleKeyDown);
+    window.addEventListener('resize', this.syncCompactViewport);
+    window.addEventListener('orientationchange', this.syncCompactViewport);
   }
 
   private setToggleBtnStyle(btn: HTMLButtonElement, active: boolean): void {
@@ -243,22 +268,84 @@ export class HudController {
     this.callbacks.onEnterBlackHole?.();
   };
 
+  private readonly syncCompactViewport = (): void => {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    this.isCompactHud = w <= 960 || h <= 560;
+    const isLandscape = this.isCompactHud && w > h && h <= 560;
+    document.body.classList.toggle('compact-hud', this.isCompactHud);
+    document.body.classList.toggle('compact-landscape', isLandscape);
+  };
+
+  setMobileDrawer(next: MobileDrawerState): void {
+    this.mobileDrawer = next;
+    document.body.dataset.mobileDrawer = next;
+    this.btnMobileControls.classList.toggle('active', next === 'controls');
+    this.btnMobileInfo.classList.toggle('active', next === 'info');
+  }
+
+  private syncMobileInfoButton(): void {
+    const showInfo = this.currentSceneMode !== 'overview' || this.hasSelectedBody;
+    this.btnMobileInfo.classList.toggle('hidden', !showInfo);
+  }
+
+  setHasSelectedBody(has: boolean): void {
+    const changed = this.hasSelectedBody !== has;
+    this.hasSelectedBody = has;
+    this.syncMobileInfoButton();
+    if (!changed) return;
+
+    if (has && this.isCompactHud && this.currentSceneMode === 'overview') {
+      this.setMobileDrawer('info');
+    } else if (!has && this.mobileDrawer === 'info' && this.currentSceneMode === 'overview') {
+      this.setMobileDrawer('none');
+    }
+  }
+
+  private readonly handleMobileControlsClick = (): void => {
+    this.setMobileDrawer(this.mobileDrawer === 'controls' ? 'none' : 'controls');
+  };
+
+  private readonly handleMobileInfoClick = (): void => {
+    this.setMobileDrawer(this.mobileDrawer === 'info' ? 'none' : 'info');
+  };
+
+  private readonly handleMobileReturnClick = (): void => {
+    this.callbacks.onEscape?.();
+  };
+
   private readonly handleBhCatastropheClick = (): void => {
     const isHidden = this.catastrophePanel.classList.contains('hidden');
     if (isHidden) {
       this.catastrophePanel.classList.remove('hidden');
+      document.body.classList.add('catastrophe-drawer-open');
+      if (this.isCompactHud) {
+        this.setMobileDrawer('controls');
+      }
       if (!this.catastropheActive) {
         this.callbacks.onTriggerCatastrophe?.('intermediate');
       }
     } else if (!this.catastropheActive) {
       this.catastrophePanel.classList.add('hidden');
+      document.body.classList.remove('catastrophe-drawer-open');
+      if (this.isCompactHud && this.mobileDrawer === 'controls') {
+        this.setMobileDrawer('none');
+      }
     } else {
       this.catastrophePanel.classList.remove('hidden');
+      document.body.classList.add('catastrophe-drawer-open');
+      if (this.isCompactHud) {
+        this.setMobileDrawer('controls');
+      }
     }
   };
 
   private readonly handleCloseCatastrophePanel = (): void => {
     this.catastrophePanel.classList.add('hidden');
+    document.body.classList.remove('catastrophe-drawer-open');
+    if (this.isCompactHud && this.mobileDrawer === 'controls') {
+      this.setMobileDrawer('none');
+    }
   };
 
   private readonly handleResetCatastropheClick = (): void => {
@@ -354,7 +441,12 @@ export class HudController {
     this.shortcutHint.classList.toggle('sm:block', isOverview);
     if (!isOverview) {
       this.catastrophePanel.classList.add('hidden');
+      document.body.classList.remove('catastrophe-drawer-open');
+      this.hasSelectedBody = false;
     }
+    this.setMobileDrawer('none');
+    this.btnMobileReturn.classList.toggle('hidden', isOverview);
+    this.syncMobileInfoButton();
     this.labelsLayer.style.display = isOverview && this.state.showLabels ? 'block' : 'none';
     this.btnSkySwapEntry.classList.toggle('bg-indigo-500/40', isSkySwap);
     this.btnSkySwapEntry.classList.toggle('border-indigo-300/75', isSkySwap);
@@ -462,9 +554,16 @@ export class HudController {
     this.btnLabels.removeEventListener('click', this.handleLabelsToggle);
     this.btnAsteroids.removeEventListener('click', this.handleAsteroidsToggle);
     this.btnPureMode.removeEventListener('click', this.handleEnterPureMode);
+    this.btnHeaderPureMode.removeEventListener('click', this.handleEnterPureMode);
+    this.btnMobileControls.removeEventListener('click', this.handleMobileControlsClick);
+    this.btnMobileInfo.removeEventListener('click', this.handleMobileInfoClick);
+    this.btnMobilePure.removeEventListener('click', this.handleEnterPureMode);
+    this.btnMobileReturn.removeEventListener('click', this.handleMobileReturnClick);
     this.restoreHudBtn.removeEventListener('click', this.handleExitPureMode);
     this.renderNoticeClose.removeEventListener('click', this.handleCloseNotice);
     this.renderNoticeReload.removeEventListener('click', this.handleReload);
     window.removeEventListener('keydown', this.handleKeyDown);
+    window.removeEventListener('resize', this.syncCompactViewport);
+    window.removeEventListener('orientationchange', this.syncCompactViewport);
   }
 }

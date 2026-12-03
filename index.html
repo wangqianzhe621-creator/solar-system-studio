@@ -53,17 +53,17 @@
     </div>
 
     <!-- Top-Left Observatory Header & Telemetry -->
-    <header class="hud-element fixed top-4 left-4 z-20 pointer-events-none flex flex-col gap-1.5">
-      <div class="glass-panel pointer-events-auto rounded-2xl px-4 py-2.5 flex items-center gap-3.5">
-        <div class="w-2.5 h-2.5 rounded-full bg-sky-400 shadow-[0_0_10px_#38bdf8] animate-pulse shrink-0"></div>
-        <div>
-          <div class="flex items-center gap-2.5 flex-wrap">
-            <h1 class="font-display text-xs sm:text-sm tracking-widest text-sky-300 font-bold leading-none">
-              SOLAR SYSTEM <span class="text-slate-400 font-normal">//</span> 太阳系探索
+    <header id="app-header" class="hud-element fixed top-4 left-4 z-20 pointer-events-none flex flex-col gap-1.5">
+      <div class="header-glass glass-panel no-scrollbar pointer-events-auto rounded-2xl px-4 py-2.5 flex items-center gap-3.5">
+        <div class="header-dot w-2.5 h-2.5 rounded-full bg-sky-400 shadow-[0_0_10px_#38bdf8] animate-pulse shrink-0"></div>
+        <div class="min-w-0">
+          <div class="header-row flex items-center gap-2.5 flex-wrap">
+            <h1 class="font-display text-xs sm:text-sm tracking-widest text-sky-300 font-bold leading-none whitespace-nowrap">
+              <span class="header-en-prefix">SOLAR SYSTEM <span class="text-slate-400 font-normal">//</span> </span>太阳系探索
             </h1>
             <span
               id="perf-badge"
-              class="font-display text-[10px] px-2 py-0.5 rounded-full bg-slate-900/75 border border-slate-700/80 text-slate-300 tracking-wider"
+              class="font-display text-[10px] px-2 py-0.5 rounded-full bg-slate-900/75 border border-slate-700/80 text-slate-300 tracking-wider whitespace-nowrap shrink-0"
             >
               -- FPS · 均衡
             </span>
@@ -71,9 +71,9 @@
               id="btn-sky-swap-entry"
               type="button"
               title="从地球海岸夜空观察八大行星取代月球后的震撼尺度"
-              class="px-2.5 py-1 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/40 text-[11px] font-medium text-indigo-200 transition flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+              class="px-2.5 py-1 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/40 text-[11px] font-medium text-indigo-200 transition flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <svg class="w-3.5 h-3.5 text-indigo-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg class="w-3.5 h-3.5 text-indigo-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path
                   stroke-linecap="round"
                   stroke-linejoin="round"
@@ -87,16 +87,38 @@
               id="btn-black-hole-entry"
               type="button"
               title="进入实时广义相对论光线步进黑洞场景"
-              class="px-2.5 py-1 rounded-xl bg-violet-500/20 hover:bg-violet-500/35 border border-violet-400/45 text-[11px] font-medium text-violet-200 transition flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+              class="px-2.5 py-1 rounded-xl bg-violet-500/20 hover:bg-violet-500/35 border border-violet-400/45 text-[11px] font-medium text-violet-200 transition flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <svg class="w-3.5 h-3.5 text-violet-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg class="w-3.5 h-3.5 text-violet-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <circle cx="12" cy="12" r="4" stroke-width="2" />
                 <ellipse cx="12" cy="12" rx="10" ry="4" stroke-width="1.6" />
               </svg>
               <span>黑洞视界</span>
             </button>
+            <button
+              id="btn-header-pure-mode"
+              type="button"
+              title="隐藏界面进入全屏纯净观赏模式"
+              class="px-2 py-1 rounded-xl bg-slate-800/75 hover:bg-slate-700/80 border border-slate-700/80 text-[11px] font-medium text-slate-300 transition flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <svg class="w-3.5 h-3.5 text-slate-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="2"
+                  d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                />
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="2"
+                  d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+                />
+              </svg>
+              <span class="hidden md:inline">隐藏界面</span>
+            </button>
           </div>
-          <p id="overview-shortcut-hint" class="text-[11px] text-slate-400 mt-1 hidden sm:block">
+          <p id="overview-shortcut-hint" class="hud-desktop-hint text-[11px] text-slate-400 mt-1 hidden sm:block">
             拖拽旋转 · 滚轮缩放 · 点击天体追踪 ·
             <kbd class="px-1 py-0.5 bg-slate-800/80 rounded text-[10px] text-slate-300">Space</kbd>
             暂停 ·
@@ -110,7 +132,7 @@
     <!-- Stage 2: Top Interior Cutaway Controls -->
     <div
       id="interior-toolbar"
-      class="hud-element hidden fixed top-[4.25rem] left-4 z-20 max-w-[calc(100vw-2rem)] sm:max-w-[calc(100vw-22.5rem)] glass-panel rounded-2xl px-4 py-2.5 flex flex-wrap items-center gap-3.5"
+      class="hud-element hud-controls-panel hidden fixed top-[4.25rem] left-4 z-20 max-w-[calc(100vw-2rem)] sm:max-w-[calc(100vw-22.5rem)] glass-panel rounded-2xl px-4 py-2.5 flex flex-wrap items-center gap-3.5"
     >
       <div class="flex items-center gap-2">
         <span class="text-[11px] text-slate-300 font-medium whitespace-nowrap">剖切角度</span>
@@ -166,7 +188,7 @@
     <!-- Stage 2: Right-Side Interior Layer Telemetry Panel -->
     <aside
       id="interior-telemetry-panel"
-      class="hud-element hidden fixed top-4 right-4 z-20 w-[calc(100vw-2rem)] sm:w-80 max-h-[calc(100vh-7rem)] overflow-y-auto glass-panel rounded-2xl p-5"
+      class="hud-element hud-info-panel hidden fixed top-4 right-4 z-20 w-[calc(100vw-2rem)] sm:w-80 max-h-[calc(100vh-7rem)] overflow-y-auto glass-panel rounded-2xl p-5"
     >
       <div class="border-b border-slate-700/50 pb-3">
         <div class="flex items-center justify-between gap-2">
@@ -242,7 +264,7 @@
     <!-- Stage 2: Bottom Quick Body Switcher -->
     <div
       id="interior-bottom-bar"
-      class="hud-element hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-20 w-[calc(100vw-1.5rem)] max-w-xl glass-panel rounded-2xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2"
+      class="hud-element hud-sub-dock hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-20 w-[calc(100vw-1.5rem)] max-w-xl glass-panel rounded-2xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2"
     >
       <div id="interior-body-nav" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar"></div>
       <span class="text-[11px] text-slate-400 hidden sm:inline">
@@ -256,7 +278,7 @@
     <!-- Stage 3: Top Atmospheric Dive Toolbar -->
     <div
       id="dive-toolbar"
-      class="hud-element hidden fixed top-[4.25rem] left-4 z-20 max-w-[calc(100vw-2rem)] sm:max-w-[calc(100vw-22.5rem)] glass-panel rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center gap-2.5"
+      class="hud-element hud-controls-panel hidden fixed top-[4.25rem] left-4 z-20 max-w-[calc(100vw-2rem)] sm:max-w-[calc(100vw-22.5rem)] glass-panel rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center gap-2.5"
     >
       <div class="flex items-center bg-slate-900/75 border border-slate-700/80 rounded-xl p-0.5 gap-0.5">
         <button
@@ -326,7 +348,7 @@
     <!-- Stage 3: Right-Side Atmospheric Dive Telemetry Panel -->
     <aside
       id="dive-telemetry-panel"
-      class="hud-element hidden fixed top-4 right-4 z-20 w-[calc(100vw-2rem)] sm:w-80 max-h-[calc(100vh-3rem)] overflow-y-auto glass-panel rounded-2xl p-5"
+      class="hud-element hud-info-panel hidden fixed top-4 right-4 z-20 w-[calc(100vw-2rem)] sm:w-80 max-h-[calc(100vh-3rem)] overflow-y-auto glass-panel rounded-2xl p-5"
     >
       <div class="border-b border-slate-700/50 pb-3">
         <div class="flex items-center justify-between gap-2">
@@ -439,7 +461,7 @@
     <!-- Stage 4: Top Mars Surface Exploration Toolbar -->
     <div
       id="mars-toolbar"
-      class="hud-element hidden fixed top-[4.25rem] left-4 z-20 max-w-[calc(100vw-2rem)] sm:max-w-[calc(100vw-22.5rem)] glass-panel rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center gap-2.5"
+      class="hud-element hud-controls-panel hidden fixed top-[4.25rem] left-4 z-20 max-w-[calc(100vw-2rem)] sm:max-w-[calc(100vw-22.5rem)] glass-panel rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center gap-2.5"
     >
       <div class="flex items-center bg-slate-900/75 border border-slate-700/80 rounded-xl p-0.5 gap-0.5">
         <button
@@ -503,7 +525,7 @@
     <!-- Stage 4: Right-Side Mars Compass & Geology Panel -->
     <aside
       id="mars-telemetry-panel"
-      class="hud-element hidden fixed top-4 right-4 z-20 w-[calc(100vw-2rem)] sm:w-80 max-h-[calc(100vh-5.5rem)] overflow-y-auto glass-panel rounded-2xl p-5"
+      class="hud-element hud-info-panel hidden fixed top-4 right-4 z-20 w-[calc(100vw-2rem)] sm:w-80 max-h-[calc(100vh-5.5rem)] overflow-y-auto glass-panel rounded-2xl p-5"
     >
       <div class="border-b border-slate-700/50 pb-3">
         <div class="flex items-center justify-between gap-2">
@@ -589,7 +611,7 @@
     <!-- Stage 4: Bottom Mars Controls Hint -->
     <div
       id="mars-bottom-hint"
-      class="hud-element hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-20 glass-panel rounded-2xl px-4 py-2 text-[11px] text-slate-300 flex items-center gap-3 whitespace-nowrap"
+      class="hud-element hud-desktop-hint hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-20 glass-panel rounded-2xl px-4 py-2 text-[11px] text-slate-300 flex items-center gap-3 whitespace-nowrap"
     >
       <span><kbd class="px-1.5 py-0.5 bg-slate-800/90 rounded text-[10px] text-sky-300">W A S D</kbd> 驾驶漫游</span>
       <span class="text-slate-600">·</span>
@@ -603,7 +625,7 @@
     <!-- BlackHole: Top Relativistic Controls -->
     <div
       id="blackhole-toolbar"
-      class="hud-element hidden fixed top-[4.5rem] left-4 z-20 max-w-[calc(100vw-2rem)] sm:max-w-[calc(100vw-22.5rem)] glass-panel rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center gap-2.5"
+      class="hud-element hud-controls-panel hidden fixed top-[4.5rem] left-4 z-20 max-w-[calc(100vw-2rem)] sm:max-w-[calc(100vw-22.5rem)] glass-panel rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center gap-2.5"
     >
       <div class="flex items-center bg-slate-900/75 border border-slate-700/80 rounded-xl p-0.5 gap-0.5">
         <button
@@ -697,7 +719,7 @@
     <!-- BlackHole: Right-Side Relativity Telemetry Panel -->
     <aside
       id="blackhole-info-panel"
-      class="hud-element hidden fixed top-4 right-4 z-20 w-[calc(100vw-2rem)] sm:w-80 max-h-[calc(100vh-5.5rem)] overflow-y-auto glass-panel rounded-2xl p-5"
+      class="hud-element hud-info-panel hidden fixed top-4 right-4 z-20 w-[calc(100vw-2rem)] sm:w-80 max-h-[calc(100vh-5.5rem)] overflow-y-auto glass-panel rounded-2xl p-5"
     >
       <div class="border-b border-slate-700/50 pb-3">
         <div class="flex items-center justify-between gap-2">
@@ -769,7 +791,7 @@
     <!-- BlackHole: Bottom Hint -->
     <div
       id="blackhole-bottom-hint"
-      class="hud-element hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-20 glass-panel rounded-2xl px-4 py-2 text-[11px] text-slate-300 flex items-center gap-3 whitespace-nowrap"
+      class="hud-element hud-desktop-hint hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-20 glass-panel rounded-2xl px-4 py-2 text-[11px] text-slate-300 flex items-center gap-3 whitespace-nowrap"
     >
       <span>拖拽 360° 环绕检验多普勒与吸积盘弯折</span>
       <span class="text-slate-600">·</span>
@@ -781,7 +803,7 @@
     <!-- Solar Overview: Black Hole Catastrophe Console & Live Disaster Feed -->
     <section
       id="catastrophe-panel"
-      class="hud-element hidden fixed top-24 left-4 z-20 w-[calc(100vw-2rem)] sm:w-80 glass-panel rounded-2xl p-4"
+      class="hud-element hud-catastrophe-panel hidden fixed top-24 left-4 z-20 w-[calc(100vw-2rem)] sm:w-80 glass-panel rounded-2xl p-4"
     >
       <div class="flex items-center justify-between gap-2 border-b border-slate-700/50 pb-2.5">
         <div>
@@ -902,7 +924,7 @@
     <!-- SkySwap: Top Horizon & Phase Controls -->
     <div
       id="skyswap-toolbar"
-      class="hud-element hidden fixed top-[4.5rem] left-4 z-20 max-w-[calc(100vw-2rem)] sm:max-w-[calc(100vw-20.5rem)] glass-panel rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center gap-3"
+      class="hud-element hud-controls-panel hidden fixed top-[4.5rem] left-4 z-20 max-w-[calc(100vw-2rem)] sm:max-w-[calc(100vw-20.5rem)] glass-panel rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center gap-3"
     >
       <div class="flex items-center gap-2">
         <span class="text-[11px] text-slate-300 font-medium whitespace-nowrap">太阳相位角度</span>
@@ -977,7 +999,7 @@
     <!-- SkySwap: Right-Side Optical Scale & Roche Limit Science Card -->
     <aside
       id="skyswap-info-panel"
-      class="hud-element hidden fixed top-4 right-4 z-20 w-[calc(100vw-2rem)] sm:w-72 max-h-[calc(100vh-7rem)] overflow-y-auto glass-panel rounded-2xl p-4"
+      class="hud-element hud-info-panel hidden fixed top-4 right-4 z-20 w-[calc(100vw-2rem)] sm:w-72 max-h-[calc(100vh-7rem)] overflow-y-auto glass-panel rounded-2xl p-4"
     >
       <div class="border-b border-slate-700/50 pb-3">
         <div class="flex items-center justify-between gap-2">
@@ -1052,7 +1074,7 @@
     <!-- SkySwap: Bottom Planet Replacement Bar -->
     <div
       id="skyswap-bottom-dock"
-      class="hud-element hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-20 w-[calc(100vw-1.5rem)] max-w-3xl glass-panel rounded-2xl px-3 py-2 flex flex-wrap items-center justify-between gap-2"
+      class="hud-element hud-sub-dock hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-20 w-[calc(100vw-1.5rem)] max-w-3xl glass-panel rounded-2xl px-3 py-2 flex flex-wrap items-center justify-between gap-2"
     >
       <div id="skyswap-body-nav" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar"></div>
       <span class="text-[11px] text-slate-400 hidden md:inline whitespace-nowrap">
@@ -1063,7 +1085,7 @@
     <!-- Right-Side Celestial Info Card -->
     <aside
       id="info-card"
-      class="hud-element hidden-card fixed top-4 right-4 z-20 w-[calc(100vw-2rem)] sm:w-80 max-h-[calc(100vh-11rem)] overflow-y-auto glass-panel rounded-2xl p-5"
+      class="hud-element hud-info-panel hidden-card fixed top-4 right-4 z-20 w-[calc(100vw-2rem)] sm:w-80 max-h-[calc(100vh-11rem)] overflow-y-auto glass-panel rounded-2xl p-5"
     >
       <div class="flex items-start justify-between gap-2 border-b border-slate-700/50 pb-3">
         <div>
@@ -1170,7 +1192,7 @@
     <!-- Bottom Overview Control Dock -->
     <footer
       id="overview-dock"
-      class="hud-element fixed bottom-4 left-1/2 -translate-x-1/2 z-20 w-[calc(100vw-1.5rem)] max-w-5xl flex flex-col gap-2"
+      class="hud-element hud-controls-panel fixed bottom-4 left-1/2 -translate-x-1/2 z-20 w-[calc(100vw-1.5rem)] max-w-5xl flex flex-col gap-2"
     >
       <!-- Quick Navigation Bar -->
       <div
@@ -1317,6 +1339,82 @@
         </div>
       </div>
     </footer>
+
+    <!-- Mobile / Compact Floating Bottom Capsule -->
+    <div
+      id="compact-hud-bar"
+      class="hud-element glass-panel rounded-full px-1.5 py-1 flex items-center gap-1"
+    >
+      <button
+        id="btn-mobile-controls"
+        type="button"
+        class="px-3 py-1.5 rounded-full border border-transparent text-[11px] font-medium text-slate-200 hover:bg-slate-800/70 transition flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+      >
+        <svg class="w-3.5 h-3.5 text-sky-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"
+          />
+        </svg>
+        <span>控制</span>
+      </button>
+
+      <button
+        id="btn-mobile-info"
+        type="button"
+        class="px-3 py-1.5 rounded-full border border-transparent text-[11px] font-medium text-slate-200 hover:bg-slate-800/70 transition flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+      >
+        <svg class="w-3.5 h-3.5 text-amber-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+          />
+        </svg>
+        <span>资料</span>
+      </button>
+
+      <button
+        id="btn-mobile-pure"
+        type="button"
+        class="px-3 py-1.5 rounded-full border border-transparent text-[11px] font-medium text-slate-200 hover:bg-slate-800/70 transition flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+      >
+        <svg class="w-3.5 h-3.5 text-slate-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+          />
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+          />
+        </svg>
+        <span>隐藏</span>
+      </button>
+
+      <button
+        id="btn-mobile-return"
+        type="button"
+        class="hidden px-3 py-1.5 rounded-full border border-sky-400/40 bg-sky-500/20 text-[11px] font-medium text-sky-200 hover:bg-sky-500/35 transition flex items-center gap-1 whitespace-nowrap cursor-pointer"
+      >
+        <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            d="M10 19l-7-7m0 0l7-7m-7 7h18"
+          />
+        </svg>
+        <span>全景</span>
+      </button>
+    </div>
 
     <!-- Floating Restore HUD Button (Visible in Pure Mode) -->
     <button
