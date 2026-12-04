@@ -18,6 +18,7 @@ export interface HudCallbacks {
   onTriggerSolarStorm?: () => void;
   onEnterSkySwap?: () => void;
   onEnterBlackHole?: () => void;
+  onEnterEuropa?: () => void;
   onTriggerCatastrophe?: (preset: BlackHolePresetId) => void;
   onCatastropheSpeedChange?: (scale: number) => void;
   onCatastropheCameraToggle?: (mode: CatastropheCameraMode) => void;
@@ -45,6 +46,9 @@ export class HudController {
   private readonly btnSolarStormLabel: HTMLElement;
   private readonly btnSkySwapEntry: HTMLButtonElement;
   private readonly btnBlackHoleEntry: HTMLButtonElement;
+  private readonly btnEuropaEntry: HTMLButtonElement;
+  private readonly europaProximityToast: HTMLElement;
+  private readonly btnEuropaToastEnter: HTMLButtonElement;
   private readonly btnBhCatastrophe: HTMLButtonElement;
   private readonly catastrophePanel: HTMLElement;
   private readonly catastropheCloseBtn: HTMLButtonElement;
@@ -64,6 +68,7 @@ export class HudController {
   private readonly btnPureMode: HTMLButtonElement;
   private readonly btnHeaderPureMode: HTMLButtonElement;
   private readonly btnBhPureMode: HTMLButtonElement;
+  private readonly btnEuropaPureMode: HTMLButtonElement;
   private readonly btnMobileControls: HTMLButtonElement;
   private readonly btnMobileInfo: HTMLButtonElement;
   private readonly btnMobilePure: HTMLButtonElement;
@@ -114,6 +119,9 @@ export class HudController {
     this.btnSolarStormLabel = document.getElementById('btn-solar-storm-label')!;
     this.btnSkySwapEntry = document.getElementById('btn-sky-swap-entry') as HTMLButtonElement;
     this.btnBlackHoleEntry = document.getElementById('btn-black-hole-entry') as HTMLButtonElement;
+    this.btnEuropaEntry = document.getElementById('btn-europa-entry') as HTMLButtonElement;
+    this.europaProximityToast = document.getElementById('europa-proximity-toast')!;
+    this.btnEuropaToastEnter = document.getElementById('btn-europa-toast-enter') as HTMLButtonElement;
     this.btnBhCatastrophe = document.getElementById('btn-bh-catastrophe') as HTMLButtonElement;
     this.catastrophePanel = document.getElementById('catastrophe-panel')!;
     this.catastropheCloseBtn = document.getElementById('btn-bh-close-panel') as HTMLButtonElement;
@@ -135,6 +143,7 @@ export class HudController {
     this.btnPureMode = document.getElementById('btn-pure-mode') as HTMLButtonElement;
     this.btnHeaderPureMode = document.getElementById('btn-header-pure-mode') as HTMLButtonElement;
     this.btnBhPureMode = document.getElementById('btn-bh-pure-mode') as HTMLButtonElement;
+    this.btnEuropaPureMode = document.getElementById('btn-europa-pure-mode') as HTMLButtonElement;
     this.btnMobileControls = document.getElementById('btn-mobile-controls') as HTMLButtonElement;
     this.btnMobileInfo = document.getElementById('btn-mobile-info') as HTMLButtonElement;
     this.btnMobilePure = document.getElementById('btn-mobile-pure') as HTMLButtonElement;
@@ -184,6 +193,8 @@ export class HudController {
     this.btnSolarStorm.addEventListener('click', this.handleSolarStormClick);
     this.btnSkySwapEntry.addEventListener('click', this.handleSkySwapClick);
     this.btnBlackHoleEntry.addEventListener('click', this.handleBlackHoleClick);
+    this.btnEuropaEntry.addEventListener('click', this.handleEuropaClick);
+    this.btnEuropaToastEnter.addEventListener('click', this.handleEuropaClick);
     this.btnBhCatastrophe.addEventListener('click', this.handleBhCatastropheClick);
     this.catastropheCloseBtn.addEventListener('click', this.handleCloseCatastrophePanel);
     this.catastropheResetBtn.addEventListener('click', this.handleResetCatastropheClick);
@@ -204,6 +215,7 @@ export class HudController {
     this.btnPureMode.addEventListener('click', this.handleEnterPureMode);
     this.btnHeaderPureMode.addEventListener('click', this.handleEnterPureMode);
     this.btnBhPureMode.addEventListener('click', this.handleEnterPureMode);
+    this.btnEuropaPureMode.addEventListener('click', this.handleEnterPureMode);
     this.btnMobileControls.addEventListener('click', this.handleMobileControlsClick);
     this.btnMobileInfo.addEventListener('click', this.handleMobileInfoClick);
     this.btnMobilePure.addEventListener('click', this.handleEnterPureMode);
@@ -270,6 +282,14 @@ export class HudController {
   private readonly handleBlackHoleClick = (): void => {
     this.callbacks.onEnterBlackHole?.();
   };
+
+  private readonly handleEuropaClick = (): void => {
+    this.callbacks.onEnterEuropa?.();
+  };
+
+  setEuropaProximity(near: boolean): void {
+    this.europaProximityToast.classList.toggle('hidden', !near || this.currentSceneMode !== 'overview');
+  }
 
   private readonly syncCompactViewport = (): void => {
     const w = window.innerWidth;
@@ -447,6 +467,7 @@ export class HudController {
     this.shortcutHint.classList.toggle('sm:block', isOverview);
     if (!isOverview) {
       this.catastrophePanel.classList.add('hidden');
+      this.europaProximityToast.classList.add('hidden');
       document.body.classList.remove('catastrophe-drawer-open');
       this.hasSelectedBody = false;
     }
@@ -551,6 +572,8 @@ export class HudController {
     this.btnSolarStorm.removeEventListener('click', this.handleSolarStormClick);
     this.btnSkySwapEntry.removeEventListener('click', this.handleSkySwapClick);
     this.btnBlackHoleEntry.removeEventListener('click', this.handleBlackHoleClick);
+    this.btnEuropaEntry.removeEventListener('click', this.handleEuropaClick);
+    this.btnEuropaToastEnter.removeEventListener('click', this.handleEuropaClick);
     this.btnBhCatastrophe.removeEventListener('click', this.handleBhCatastropheClick);
     this.catastropheCloseBtn.removeEventListener('click', this.handleCloseCatastrophePanel);
     this.catastropheResetBtn.removeEventListener('click', this.handleResetCatastropheClick);
@@ -562,6 +585,7 @@ export class HudController {
     this.btnPureMode.removeEventListener('click', this.handleEnterPureMode);
     this.btnHeaderPureMode.removeEventListener('click', this.handleEnterPureMode);
     this.btnBhPureMode.removeEventListener('click', this.handleEnterPureMode);
+    this.btnEuropaPureMode.removeEventListener('click', this.handleEnterPureMode);
     this.btnMobileControls.removeEventListener('click', this.handleMobileControlsClick);
     this.btnMobileInfo.removeEventListener('click', this.handleMobileInfoClick);
     this.btnMobilePure.removeEventListener('click', this.handleEnterPureMode);

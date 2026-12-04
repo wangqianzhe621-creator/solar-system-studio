@@ -990,3 +990,70 @@ export function createProceduralMilkyWayTexture(anisotropy = 4): THREE.CanvasTex
   ctx.putImageData(img, 0, 0);
   return finalizeTexture(c, true, anisotropy);
 }
+
+/**
+ * Generates an icy white/pale-cyan Europa globe texture crisscrossed by reddish-brown Tholin lineae.
+ */
+export function createProceduralEuropaTexture(anisotropy = 4): THREE.CanvasTexture {
+  const w = 1024;
+  const h = 512;
+  const { cosT, sinT, sinP, cosP } = getSphereLUT(w, h);
+  const c = createCanvas(w, h);
+  const ctx = c.getContext('2d')!;
+  const img = ctx.createImageData(w, h);
+
+  const linePlanes = [
+    [0.62, 0.35, -0.7, 0.14],
+    [-0.51, 0.42, 0.75, -0.18],
+    [0.24, -0.68, 0.69, 0.08],
+    [0.83, -0.15, 0.54, -0.22],
+    [-0.36, -0.58, -0.73, 0.19],
+    [0.12, 0.89, -0.44, -0.09],
+    [-0.79, 0.19, -0.58, 0.25],
+    [0.45, -0.34, -0.82, -0.14],
+  ];
+
+  for (let y = 0; y < h; y++) {
+    const sp = sinP[y];
+    const cp = cosP[y];
+    for (let x = 0; x < w; x++) {
+      const sx = sp * cosT[x];
+      const sy = cp;
+      const sz = sp * sinT[x];
+
+      const chaos = fbm3D(sx * 3.4 + 1.3, sy * 3.4 - 0.8, sz * 3.4 + 2.1, 4);
+      const ridgeA = 1.0 - Math.abs(fbm3D(sx * 5.2 + 4.1, sy * 5.2 + 1.2, sz * 5.2 - 2.6, 3) * 2.0 - 1.0);
+      const ridgeB = 1.0 - Math.abs(fbm3D(sx * 9.5 - 3.2, sy * 9.5 + 2.7, sz * 9.5 + 1.9, 3) * 2.0 - 1.0);
+
+      let lineCrack = Math.pow(Math.max(0, ridgeA), 5.0) * 0.75 + Math.pow(Math.max(0, ridgeB), 6.0) * 0.6;
+      const warp = (chaos - 0.5) * 0.18;
+
+      for (let i = 0; i < linePlanes.length; i++) {
+        const p = linePlanes[i];
+        const dist = Math.abs(sx * p[0] + sy * p[1] + sz * p[2] + p[3] + warp);
+        const wCrack = Math.exp(-(dist * dist) / (0.00045 + (i % 3) * 0.00025));
+        lineCrack = Math.max(lineCrack, wCrack * 0.95);
+      }
+
+      lineCrack = Math.min(1.0, lineCrack);
+      const chaosMask = Math.max(0, Math.min(1, (chaos - 0.48) * 2.2));
+      const tholin = Math.min(1.0, lineCrack * 0.88 + chaosMask * 0.34);
+
+      const iceR = 212 + chaos * 36;
+      const iceG = 230 + chaos * 22;
+      const iceB = 242 + chaos * 13;
+
+      const tholinR = 112 + (1.0 - lineCrack) * 28;
+      const tholinG = 58 + (1.0 - lineCrack) * 22;
+      const tholinB = 42 + (1.0 - lineCrack) * 18;
+
+      const idx = (y * w + x) * 4;
+      img.data[idx] = clampByte(iceR * (1 - tholin) + tholinR * tholin);
+      img.data[idx + 1] = clampByte(iceG * (1 - tholin) + tholinG * tholin);
+      img.data[idx + 2] = clampByte(iceB * (1 - tholin) + tholinB * tholin);
+      img.data[idx + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return finalizeTexture(c, true, anisotropy);
+}

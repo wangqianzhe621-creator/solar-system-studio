@@ -489,3 +489,45 @@ body.compact-hud.compact-landscape[data-mobile-drawer='controls'] .hud-sub-dock:
   translate: none !important;
   z-index: 25;
 }
+
+/* Europa Submarine Visor Corners & Compact Dive Pad */
+.europa-corner {
+  position: fixed;
+  width: 26px;
+  height: 26px;
+  border-color: rgba(56, 189, 248, 0.35);
+  border-style: solid;
+  pointer-events: none;
+}
+
+.europa-corner-tl {
+  top: 14px;
+  left: 14px;
+  border-width: 2px 0 0 2px;
+  border-top-left-radius: 6px;
+}
+
+.europa-corner-tr {
+  top: 14px;
+  right: 14px;
+  border-width: 2px 2px 0 0;
+  border-top-right-radius: 6px;
+}
+
+.europa-corner-bl {
+  bottom: 14px;
+  left: 14px;
+  border-width: 0 0 2px 2px;
+  border-bottom-left-radius: 6px;
+}
+
+.europa-corner-br {
+  bottom: 14px;
+  right: 14px;
+  border-width: 0 2px 2px 0;
+  border-bottom-right-radius: 6px;
+}
+
+body.compact-hud.europa-ocean-active:not(.pure-mode) #europa-mobile-pad {
+  display: flex;
+}

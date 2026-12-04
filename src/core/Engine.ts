@@ -7,6 +7,8 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import type { QualityManager, QualityTier } from './QualityManager';
 import lensingVertShader from '../shaders/gravitationalLensing.vert.glsl?raw';
 import lensingFragShader from '../shaders/gravitationalLensing.frag.glsl?raw';
+import underwaterVertShader from '../shaders/underwaterPost.vert.glsl?raw';
+import underwaterFragShader from '../shaders/underwaterPost.frag.glsl?raw';
 
 export interface SceneBloomOverride {
   forceBloom: boolean;
@@ -27,6 +29,17 @@ export interface ScreenLensingState {
   bhCoreWorldRadius?: number;
   camNear?: number;
   camFar?: number;
+}
+
+export interface ScreenUnderwaterState {
+  active: boolean;
+  vignette?: number;
+  aberration?: number;
+  underwaterTint?: number;
+  shockwaveProgress?: number;
+  shockwaveStrength?: number;
+  speedLines?: number;
+  heatFlash?: number;
 }
 
 class LensingShaderPass extends ShaderPass {
@@ -132,10 +145,12 @@ export class Engine {
   private renderPass: RenderPass | null = null;
   private lensingPass: LensingShaderPass | null = null;
   private bloomPass: UnrealBloomPass | null = null;
+  private underwaterPass: ShaderPass | null = null;
   private outputPass: OutputPass | null = null;
 
   private bloomOverride: SceneBloomOverride | null = null;
   private lensingState: ScreenLensingState | null = null;
+  private underwaterState: ScreenUnderwaterState | null = null;
 
   private rafId: number | null = null;
   private isContextLost = false;
@@ -197,13 +212,45 @@ export class Engine {
     return Boolean(
       this.bloomOverride?.forceBloom ||
         this.qualityManager.getConfig().enableBloom ||
-        this.lensingState?.active,
+        this.lensingState?.active ||
+        this.underwaterState?.active,
     );
   }
 
   setSceneBloomOverride(opts: SceneBloomOverride | null): void {
     this.bloomOverride = opts;
     this.applyQualitySettings();
+  }
+
+  setScreenUnderwater(state: ScreenUnderwaterState | null): void {
+    const prevActive = Boolean(this.underwaterState?.active);
+    const nextActive = Boolean(state?.active);
+    this.underwaterState = state && state.active ? { ...state } : null;
+
+    if (prevActive !== nextActive) {
+      this.applyQualitySettings();
+    }
+    if (this.underwaterPass) {
+      this.syncUnderwaterUniforms();
+    }
+  }
+
+  private syncUnderwaterUniforms(): void {
+    if (!this.underwaterPass) return;
+    const u = this.underwaterPass.uniforms;
+    const active = Boolean(this.underwaterState?.active);
+    this.underwaterPass.enabled = active;
+    u.uActive.value = active ? 1.0 : 0.0;
+    u.uAspect.value = window.innerWidth / Math.max(1, window.innerHeight);
+    if (this.underwaterState && active) {
+      u.uVignette.value = this.underwaterState.vignette ?? 0.35;
+      u.uAberration.value = this.underwaterState.aberration ?? 0.0025;
+      u.uUnderwaterTint.value = this.underwaterState.underwaterTint ?? 0.5;
+      u.uShockwaveProgress.value = this.underwaterState.shockwaveProgress ?? 0.0;
+      u.uShockwaveStrength.value = this.underwaterState.shockwaveStrength ?? 0.0;
+      u.uSpeedLines.value = this.underwaterState.speedLines ?? 0.0;
+      u.uHeatFlash.value = this.underwaterState.heatFlash ?? 0.0;
+    }
   }
 
   setScreenLensing(state: ScreenLensingState | null): void {
@@ -332,11 +379,34 @@ export class Engine {
     this.bloomPass.enabled = Boolean(
       this.bloomOverride?.forceBloom || this.qualityManager.getConfig().enableBloom,
     );
+
+    this.underwaterPass = new ShaderPass({
+      uniforms: {
+        tDiffuse: { value: null },
+        uActive: { value: 0.0 },
+        uAspect: { value: width / Math.max(1, height) },
+        uTime: { value: 0.0 },
+        uVignette: { value: 0.35 },
+        uAberration: { value: 0.0025 },
+        uUnderwaterTint: { value: 0.5 },
+        uShockwaveProgress: { value: 0.0 },
+        uShockwaveStrength: { value: 0.0 },
+        uSpeedLines: { value: 0.0 },
+        uHeatFlash: { value: 0.0 },
+      },
+      vertexShader: underwaterVertShader,
+      fragmentShader: underwaterFragShader,
+    });
+    this.underwaterPass.material.depthTest = false;
+    this.underwaterPass.material.depthWrite = false;
+    this.syncUnderwaterUniforms();
+
     this.outputPass = new OutputPass();
 
     this.composer.addPass(this.renderPass);
     this.composer.addPass(this.lensingPass);
     this.composer.addPass(this.bloomPass);
+    this.composer.addPass(this.underwaterPass);
     this.composer.addPass(this.outputPass);
   }
 
@@ -348,6 +418,10 @@ export class Engine {
     if (this.bloomPass) {
       this.bloomPass.dispose();
       this.bloomPass = null;
+    }
+    if (this.underwaterPass) {
+      this.underwaterPass.dispose();
+      this.underwaterPass = null;
     }
     if (this.outputPass) {
       this.outputPass.dispose();
@@ -393,6 +467,7 @@ export class Engine {
           this.bloomPass.threshold = this.bloomOverride?.threshold ?? 1.02;
         }
         this.syncLensingUniforms();
+        this.syncUnderwaterUniforms();
       }
     } else if (this.composer) {
       this.disposeComposer();
@@ -422,6 +497,9 @@ export class Engine {
       this.bloomPass?.setSize(width, height);
       if (this.lensingPass) {
         this.lensingPass.uniforms.uAspect.value = width / Math.max(1, height);
+      }
+      if (this.underwaterPass) {
+        this.underwaterPass.uniforms.uAspect.value = width / Math.max(1, height);
       }
     }
     this.callbacks.onResize?.(width, height);
@@ -471,6 +549,10 @@ export class Engine {
 
     const dt = Math.min(this.clock.getDelta(), 0.05);
     const elapsed = this.clock.getElapsedTime();
+
+    if (this.underwaterPass && this.underwaterPass.enabled) {
+      this.underwaterPass.uniforms.uTime.value = elapsed;
+    }
 
     this.callbacks.onFrame?.(dt, elapsed);
 

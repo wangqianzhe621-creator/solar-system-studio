@@ -3,10 +3,18 @@ import type { AssetLoader } from '../core/AssetLoader';
 import type { Engine } from '../core/Engine';
 import type { QualityManager, QualityTier } from '../core/QualityManager';
 
-export type SceneId = 'overview' | 'interior' | 'dive' | 'mars' | 'skyswap' | 'blackhole';
+export type SceneId =
+  | 'overview'
+  | 'interior'
+  | 'dive'
+  | 'mars'
+  | 'skyswap'
+  | 'blackhole'
+  | 'europa';
 
 export interface SceneSwitchParams {
   bodyId?: string;
+  europaStage?: 'surface' | 'drill' | 'ocean';
 }
 
 export interface SceneContext {

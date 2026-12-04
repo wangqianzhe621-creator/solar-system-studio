@@ -3,6 +3,7 @@ export interface CelestialCapabilities {
   dive?: boolean;
   landing?: boolean;
   solarStorm?: boolean;
+  europaOcean?: boolean;
 }
 
 export interface CelestialBodyData {
@@ -160,6 +161,26 @@ export const CELESTIAL_DATA: readonly CelestialBodyData[] = [
     temp: '云顶约 -110°C',
     desc: '太阳系体积与质量最大的行星，质量超过其余七大行星总和的 2.5 倍。高速自转拉伸出绚丽的云带，南半球的“大红斑”是一场已肆虐数百年的巨型反气旋风暴。',
     capabilities: { interior: true, dive: true },
+  },
+  {
+    id: 'europa',
+    nameCn: '木卫二 · 欧罗巴',
+    nameEn: 'EUROPA // JUPITER II',
+    parent: 'jupiter',
+    type: '冰壳海洋卫星',
+    color: '#7dd3fc',
+    radius: 0.72,
+    distance: 8.8,
+    orbitSpeed: 2.9,
+    rotationSpeed: 0.004,
+    tilt: 0.1,
+    diameter: '3,121 km',
+    au: '距木星 67.1万 km',
+    orbitPeriod: '3.55 天 (绕木星)',
+    rotationPeriod: '3.55 天 (潮汐锁定)',
+    temp: '冰面 -171°C / 冰下 0°C+',
+    desc: '表面覆盖着 15~25 公里厚的纵横红褐裂纹水冰壳，但木星潮汐引力的持续揉捏在其冰壳下方维系着一片深达 100 公里的全球性液态咸水海洋。最新深空遥感在混沌地形区探测到异常热液信号。',
+    capabilities: { europaOcean: true },
   },
   {
     id: 'saturn',

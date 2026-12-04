@@ -8,6 +8,7 @@ import {
   createProceduralEarthNightTexture,
   createProceduralEarthNormalTexture,
   createProceduralEarthSpecularTexture,
+  createProceduralEuropaTexture,
   createProceduralIceGiantTexture,
   createProceduralJupiterTexture,
   createProceduralMarsTexture,
@@ -31,6 +32,7 @@ export type TextureSlotKey =
   | 'mars'
   | 'marsNormal'
   | 'jupiter'
+  | 'europa'
   | 'saturn'
   | 'saturnRing'
   | 'uranus'
@@ -119,6 +121,12 @@ const TEXTURE_SPECS: Record<TextureSlotKey, TextureSlotSpec> = {
     colorSpace: THREE.SRGBColorSpace,
     label: '木星大气贴图',
     fallback: createProceduralJupiterTexture,
+  },
+  europa: {
+    candidates: ['europa_4k.jpg', 'europa_2k.jpg'],
+    colorSpace: THREE.SRGBColorSpace,
+    label: '木卫二冰壳贴图',
+    fallback: createProceduralEuropaTexture,
   },
   saturn: {
     candidates: ['saturn_4k.jpg', 'saturn_2k.jpg'],

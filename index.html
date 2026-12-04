@@ -827,6 +827,228 @@
       <span><kbd class="px-1.5 py-0.5 bg-slate-800/90 rounded text-[10px] text-sky-300">Esc</kbd> 返回全景</span>
     </div>
 
+    <!-- Europa Easter Egg: Subtle Submarine Visor Corners Frame -->
+    <div id="europa-visor-overlay" class="hud-element hidden fixed inset-0 pointer-events-none z-10">
+      <div class="europa-corner europa-corner-tl"></div>
+      <div class="europa-corner europa-corner-tr"></div>
+      <div class="europa-corner europa-corner-bl"></div>
+      <div class="europa-corner europa-corner-br"></div>
+    </div>
+
+    <!-- Europa Easter Egg: Top Cryobot & Submarine Toolbar -->
+    <div
+      id="europa-toolbar"
+      class="hud-element hud-controls-panel hidden fixed top-[4.5rem] left-4 z-20 max-w-[calc(100vw-2rem)] sm:max-w-[calc(100vw-22.5rem)] glass-panel rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center gap-2"
+    >
+      <div class="flex items-center bg-slate-900/75 border border-slate-700/80 rounded-xl p-0.5 gap-0.5">
+        <button
+          type="button"
+          data-europa-stage="surface"
+          class="px-2 py-1 rounded-lg border border-cyan-400/55 bg-cyan-500/25 text-[11px] font-medium text-cyan-200 transition cursor-pointer"
+        >
+          冰面
+        </button>
+        <button
+          type="button"
+          data-europa-stage="drill"
+          class="px-2 py-1 rounded-lg border border-transparent text-[11px] font-medium text-slate-300 hover:text-white transition cursor-pointer"
+        >
+          钻探
+        </button>
+        <button
+          type="button"
+          data-europa-stage="ocean"
+          class="px-2 py-1 rounded-lg border border-transparent text-[11px] font-medium text-slate-300 hover:text-white transition cursor-pointer"
+        >
+          深海
+        </button>
+      </div>
+
+      <button
+        id="btn-europa-start-drill"
+        type="button"
+        class="px-3 py-1 rounded-xl bg-amber-500/25 hover:bg-amber-500/40 border border-amber-400/60 text-[11px] font-semibold text-amber-200 transition cursor-pointer shadow-[0_0_14px_rgba(245,158,11,0.22)]"
+      >
+        启动热熔钻探
+      </button>
+
+      <button
+        id="btn-europa-replay-drill"
+        type="button"
+        class="hidden px-2.5 py-1 rounded-xl bg-slate-800/75 hover:bg-slate-700/80 border border-slate-700/80 text-[11px] font-medium text-amber-200 transition cursor-pointer"
+      >
+        重播破冰转场
+      </button>
+
+      <button
+        id="btn-europa-flashlight"
+        type="button"
+        class="hidden px-2.5 py-1 rounded-xl bg-sky-500/25 border border-sky-400/55 text-[11px] font-medium text-sky-200 transition cursor-pointer"
+      >
+        探照灯：开启 (F)
+      </button>
+
+      <button
+        id="btn-europa-sonar"
+        type="button"
+        class="hidden px-2.5 py-1 rounded-xl bg-cyan-500/25 hover:bg-cyan-500/40 border border-cyan-400/60 text-[11px] font-semibold text-cyan-100 transition cursor-pointer"
+      >
+        发射 3D 声呐 (Space)
+      </button>
+
+      <button
+        id="btn-europa-mute"
+        type="button"
+        class="px-2.5 py-1 rounded-xl bg-slate-800/75 hover:bg-slate-700/80 border border-slate-700/80 text-[11px] font-medium text-slate-300 transition cursor-pointer"
+      >
+        音效：开启
+      </button>
+
+      <button
+        id="btn-europa-pure-mode"
+        type="button"
+        title="隐藏所有界面进入全屏纯净观赏模式 (快捷键 H / Esc 恢复)"
+        class="px-2.5 py-1 rounded-xl bg-slate-800/75 hover:bg-slate-700/80 border border-slate-700/80 text-[11px] font-medium text-slate-200 transition flex items-center gap-1 cursor-pointer"
+      >
+        <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+        </svg>
+        <span>纯净模式</span>
+      </button>
+
+      <button
+        id="btn-europa-return"
+        type="button"
+        class="px-3 py-1 rounded-xl bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/40 text-[11px] font-medium text-sky-300 transition cursor-pointer"
+      >
+        返回太阳系
+      </button>
+    </div>
+
+    <!-- Europa Easter Egg: Right-Side Cryobot / Submarine Telemetry Card -->
+    <aside
+      id="europa-info-panel"
+      class="hud-element hud-info-panel hidden fixed top-4 right-4 z-20 w-[calc(100vw-2rem)] sm:w-80 max-h-[calc(100vh-5.5rem)] overflow-y-auto glass-panel rounded-2xl p-5"
+    >
+      <div class="border-b border-slate-700/50 pb-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 id="europa-panel-title" class="text-lg font-bold text-white tracking-wide">
+              木卫二 · 混沌冰原与木星天幕
+            </h2>
+            <p id="europa-panel-subtitle" class="font-display text-[10px] tracking-widest text-cyan-300 uppercase mt-0.5">
+              EUROPA CRUST // CRYOBOT DEPLOYED
+            </p>
+          </div>
+          <span
+            id="europa-stage-badge"
+            class="text-[10px] px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-200 border border-cyan-400/40 shrink-0"
+          >
+            阶段 I · 冰封荒原
+          </span>
+        </div>
+
+        <div id="europa-drill-wrap" class="hidden mt-3">
+          <div class="flex justify-between text-[10px] text-amber-300 mb-1">
+            <span>热熔钻穿冰壳进度</span>
+            <span class="font-display">TARGET -15,000M</span>
+          </div>
+          <div class="h-1.5 w-full rounded-full bg-slate-800/90 overflow-hidden">
+            <div
+              id="europa-drill-bar"
+              class="h-full w-0 rounded-full bg-gradient-to-r from-amber-500 via-orange-400 to-cyan-400 transition-all duration-100"
+            ></div>
+          </div>
+        </div>
+
+        <div
+          id="europa-vent-alert"
+          class="hidden mt-2.5 px-3 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400/50 text-[11px] font-medium text-amber-200 animate-pulse"
+        ></div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 mt-3.5">
+        <div class="bg-slate-900/60 rounded-xl p-2.5 border border-slate-800/80">
+          <div class="text-[10px] text-slate-400">冰下当前深度</div>
+          <div id="europa-readout-depth" class="font-display text-xs font-semibold text-cyan-300 mt-0.5">
+            0 m
+          </div>
+        </div>
+        <div class="bg-slate-900/60 rounded-xl p-2.5 border border-slate-800/80">
+          <div class="text-[10px] text-slate-400">外部静水压</div>
+          <div id="europa-readout-pressure" class="font-display text-xs font-semibold text-sky-300 mt-0.5">
+            0.00 MPa
+          </div>
+        </div>
+        <div class="bg-slate-900/60 rounded-xl p-2.5 border border-slate-800/80">
+          <div class="text-[10px] text-slate-400">环境水温</div>
+          <div id="europa-readout-temp" class="font-display text-xs font-semibold text-amber-300 mt-0.5">
+            -171.0 °C
+          </div>
+        </div>
+        <div class="bg-slate-900/60 rounded-xl p-2.5 border border-slate-800/80">
+          <div class="text-[10px] text-slate-400">异常信号定位</div>
+          <div id="europa-readout-anomalies" class="font-display text-xs font-semibold text-emerald-300 mt-0.5">
+            0 / 3
+          </div>
+        </div>
+      </div>
+
+      <p id="europa-panel-desc" class="text-xs leading-relaxed text-slate-300/90 mt-4 pt-3.5 border-t border-slate-700/50"></p>
+    </aside>
+
+    <!-- Europa Easter Egg: Desktop Submarine Controls Hint -->
+    <div
+      id="europa-bottom-hint"
+      class="hud-element hud-desktop-hint hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-20 glass-panel rounded-2xl px-4 py-2 text-[11px] text-slate-300 flex items-center gap-3 whitespace-nowrap"
+    >
+      <span>拖拽转向 / 移动光标偏转探照灯</span>
+      <span class="text-slate-600">·</span>
+      <span><kbd class="px-1.5 py-0.5 bg-slate-800/90 rounded text-[10px] text-cyan-300">W A S D</kbd> 推进 · <kbd class="px-1.5 py-0.5 bg-slate-800/90 rounded text-[10px] text-cyan-300">Q E</kbd> / 滚轮 升降</span>
+      <span class="text-slate-600">·</span>
+      <span><kbd class="px-1.5 py-0.5 bg-slate-800/90 rounded text-[10px] text-cyan-300">F</kbd> 探照灯</span>
+      <span class="text-slate-600">·</span>
+      <span><kbd class="px-1.5 py-0.5 bg-slate-800/90 rounded text-[10px] text-cyan-300">Space</kbd> 3D声呐</span>
+      <span class="text-slate-600">·</span>
+      <span><kbd class="px-1.5 py-0.5 bg-slate-800/90 rounded text-[10px] text-sky-300">H</kbd> 纯净</span>
+    </div>
+
+    <!-- Europa Easter Egg: Mobile Compact Dive Pad -->
+    <div id="europa-mobile-pad" class="hud-element hidden fixed left-3 bottom-16 z-20 flex flex-col gap-1.5">
+      <div class="flex items-center gap-1.5">
+        <button type="button" data-europa-move="forward" class="glass-panel px-3 py-2 rounded-xl text-[11px] font-medium text-cyan-200 active:bg-cyan-500/35">前进</button>
+        <button type="button" data-europa-move="up" class="glass-panel px-2.5 py-2 rounded-xl text-[11px] font-medium text-sky-200 active:bg-sky-500/35">上浮</button>
+        <button type="button" data-europa-move="down" class="glass-panel px-2.5 py-2 rounded-xl text-[11px] font-medium text-sky-200 active:bg-sky-500/35">下潜</button>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button type="button" data-europa-move="left" class="glass-panel px-2.5 py-2 rounded-xl text-[11px] font-medium text-slate-200 active:bg-slate-600/40">左</button>
+        <button type="button" data-europa-move="backward" class="glass-panel px-2.5 py-2 rounded-xl text-[11px] font-medium text-slate-200 active:bg-slate-600/40">后退</button>
+        <button type="button" data-europa-move="right" class="glass-panel px-2.5 py-2 rounded-xl text-[11px] font-medium text-slate-200 active:bg-slate-600/40">右</button>
+        <button id="btn-europa-pad-flash" type="button" class="glass-panel px-2.5 py-2 rounded-xl text-[11px] font-medium text-amber-200 border border-amber-400/35">灯</button>
+        <button id="btn-europa-pad-sonar" type="button" class="glass-panel px-2.5 py-2 rounded-xl text-[11px] font-semibold text-cyan-100 border border-cyan-400/45 bg-cyan-500/20">声呐</button>
+      </div>
+    </div>
+
+    <!-- Solar Overview: Europa Proximity Discovery Beacon Toast -->
+    <div
+      id="europa-proximity-toast"
+      class="hud-element hidden fixed top-20 left-1/2 -translate-x-1/2 z-30 glass-panel rounded-2xl px-4 py-2.5 border border-cyan-400/50 flex items-center gap-3 shadow-[0_0_24px_rgba(34,211,238,0.22)]"
+    >
+      <span class="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_10px_#fbbf24] animate-ping shrink-0"></span>
+      <div class="text-xs">
+        <div class="font-semibold text-cyan-200">检测到木卫二冰壳异常热源信号 [EUROPA-07]</div>
+        <div class="text-[10px] text-slate-400">木星潮汐加热区下方存在液态海洋空腔</div>
+      </div>
+      <button
+        id="btn-europa-toast-enter"
+        type="button"
+        class="px-3 py-1 rounded-xl bg-cyan-500/25 hover:bg-cyan-500/40 border border-cyan-400/55 text-[11px] font-semibold text-cyan-100 whitespace-nowrap cursor-pointer transition"
+      >
+        部署热熔潜航器
+      </button>
+    </div>
+
     <!-- Solar Overview: Black Hole Catastrophe Console & Live Disaster Feed -->
     <section
       id="catastrophe-panel"
@@ -1341,6 +1563,19 @@
               电影
             </button>
           </div>
+
+          <button
+            id="btn-europa-entry"
+            type="button"
+            title="彩蛋独立场景：木卫二欧罗巴冰下深海潜航"
+            class="px-2 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/30 border border-cyan-400/40 text-[11px] font-medium text-cyan-200 transition flex items-center gap-1 cursor-pointer"
+          >
+            <svg class="w-3.5 h-3.5 text-cyan-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v3m0 12v3m9-9h-3M6 12H3m15.364 6.364l-2.121-2.121M8.757 8.757L6.636 6.636m11.728 0l-2.121 2.121M8.757 15.243l-2.121 2.121" />
+              <circle cx="12" cy="12" r="2.5" stroke-width="2" />
+            </svg>
+            <span class="hidden sm:inline">欧罗巴深海</span>
+          </button>
 
           <button
             id="btn-pure-mode"

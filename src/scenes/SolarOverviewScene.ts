@@ -35,6 +35,7 @@ export interface SolarOverviewCallbacks {
   onSelectBody: (body: CelestialBodyData | null) => void;
   onSolarStormStateChange?: (active: boolean, phaseText: string) => void;
   onCatastropheUpdate?: (snapshot: CatastropheStateSnapshot) => void;
+  onEuropaProximityChange?: (near: boolean) => void;
 }
 
 interface BodyNode {
@@ -93,6 +94,8 @@ export class SolarOverviewScene extends BaseScene {
   private readonly tempVec = new THREE.Vector3();
   private readonly worldPos = new THREE.Vector3();
   private readonly labelWorldPos = new THREE.Vector3();
+  private readonly europaWorldPos = new THREE.Vector3();
+  private nearEuropa = false;
   private downX = 0;
   private downY = 0;
 
@@ -359,6 +362,7 @@ export class SolarOverviewScene extends BaseScene {
             moon: 'moon',
             mars: 'mars',
             jupiter: 'jupiter',
+            europa: 'europa',
             saturn: 'saturn',
             uranus: 'uranus',
             neptune: 'neptune',
@@ -371,6 +375,7 @@ export class SolarOverviewScene extends BaseScene {
             mars: 0.9,
             venus: 0.82,
             jupiter: 0.78,
+            europa: 0.42,
             saturn: 0.8,
             uranus: 0.76,
             neptune: 0.76,
@@ -787,6 +792,18 @@ export class SolarOverviewScene extends BaseScene {
 
     this.controls.update();
     this.updateLabels();
+
+    const europaNode = this.bodies.get('europa');
+    let isNearEuropa = false;
+    if (europaNode && europaNode.group.visible && !catastropheActive) {
+      europaNode.group.getWorldPosition(this.europaWorldPos);
+      const distToEuropa = this.camera.position.distanceTo(this.europaWorldPos);
+      isNearEuropa = distToEuropa < 6.4;
+    }
+    if (isNearEuropa !== this.nearEuropa) {
+      this.nearEuropa = isNearEuropa;
+      this.callbacks.onEuropaProximityChange?.(isNearEuropa);
+    }
   }
 
   private updateLabels(): void {
@@ -883,6 +900,11 @@ export class SolarOverviewScene extends BaseScene {
 
     this.catastrophe?.dispose();
     this.catastrophe = null;
+
+    if (this.nearEuropa) {
+      this.nearEuropa = false;
+      this.callbacks.onEuropaProximityChange?.(false);
+    }
 
     disposeObject3D(this.scene, this.context.assetLoader.getCachedTextures());
   }

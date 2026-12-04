@@ -65,6 +65,7 @@ const PLANET_MASS_SOLAR: Record<string, number> = {
   moon: 3.7e-8,
   mars: 3.23e-7,
   jupiter: 9.54e-4,
+  europa: 2.4e-8,
   saturn: 2.86e-4,
   uranus: 4.37e-5,
   neptune: 5.15e-5,

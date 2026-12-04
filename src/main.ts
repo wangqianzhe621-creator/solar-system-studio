@@ -7,10 +7,12 @@ import type { DiveBodyId } from './data/atmosphereData';
 import { GasGiantDiveScene } from './scenes/GasGiantDiveScene';
 import { InteriorCutawayScene } from './scenes/InteriorCutawayScene';
 import { BlackHoleScene } from './scenes/BlackHoleScene';
+import { EuropaOceanScene, type EuropaStage } from './scenes/EuropaOceanScene';
 import { MarsSurfaceScene } from './scenes/MarsSurfaceScene';
 import { SkySwapScene } from './scenes/SkySwapScene';
 import { SolarOverviewScene } from './scenes/SolarOverviewScene';
 import { BlackHolePanel } from './ui/BlackHolePanel';
+import { EuropaPanel } from './ui/EuropaPanel';
 import { HudController } from './ui/HudController';
 import { InfoCard } from './ui/InfoCard';
 import { SkySwapPanel } from './ui/SkySwapPanel';
@@ -40,6 +42,7 @@ async function bootstrap(): Promise<void> {
   let marsPanel!: MarsTelemetryController;
   let skySwapPanel!: SkySwapPanel;
   let blackHolePanel!: BlackHolePanel;
+  let europaPanel!: EuropaPanel;
 
   const engine = new Engine(container, qualityManager, {
     onFrame: (dt, elapsed) => {
@@ -85,6 +88,9 @@ async function bootstrap(): Promise<void> {
         active.triggerSolarStorm();
       }
     },
+    onEnterEuropa: () => {
+      void enterEuropaScene();
+    },
   });
 
   const enterOverviewScene = async (bodyId?: string): Promise<void> => {
@@ -93,6 +99,7 @@ async function bootstrap(): Promise<void> {
     marsPanel.setVisible(false);
     skySwapPanel.setVisible(false);
     blackHolePanel.setVisible(false);
+    europaPanel.setVisible(false);
     hud.setSceneMode('overview');
     await sceneManager.switchTo('overview', bodyId ? { bodyId } : undefined);
   };
@@ -103,6 +110,7 @@ async function bootstrap(): Promise<void> {
     marsPanel.setVisible(false);
     skySwapPanel.setVisible(false);
     blackHolePanel.setVisible(false);
+    europaPanel.setVisible(false);
     hud.setSceneMode('interior');
     telemetryPanel.setVisible(true);
     await sceneManager.switchTo('interior', { bodyId });
@@ -114,6 +122,7 @@ async function bootstrap(): Promise<void> {
     marsPanel.setVisible(false);
     skySwapPanel.setVisible(false);
     blackHolePanel.setVisible(false);
+    europaPanel.setVisible(false);
     hud.setSceneMode('dive');
     divePanel.setVisible(true);
     await sceneManager.switchTo('dive', { bodyId });
@@ -125,6 +134,7 @@ async function bootstrap(): Promise<void> {
     divePanel.setVisible(false);
     skySwapPanel.setVisible(false);
     blackHolePanel.setVisible(false);
+    europaPanel.setVisible(false);
     hud.setSceneMode('mars');
     marsPanel.setVisible(true);
     await sceneManager.switchTo('mars', { bodyId: 'mars' });
@@ -140,6 +150,7 @@ async function bootstrap(): Promise<void> {
     divePanel.setVisible(false);
     marsPanel.setVisible(false);
     blackHolePanel.setVisible(false);
+    europaPanel.setVisible(false);
     hud.setSceneMode('skyswap');
     skySwapPanel.setVisible(true);
     await sceneManager.switchTo('skyswap');
@@ -155,9 +166,26 @@ async function bootstrap(): Promise<void> {
     divePanel.setVisible(false);
     marsPanel.setVisible(false);
     skySwapPanel.setVisible(false);
+    europaPanel.setVisible(false);
     hud.setSceneMode('blackhole');
     blackHolePanel.setVisible(true);
     await sceneManager.switchTo('blackhole');
+  };
+
+  const enterEuropaScene = async (stage: EuropaStage = 'surface'): Promise<void> => {
+    if (sceneManager.getCurrentSceneId() === 'europa') {
+      void enterOverviewScene('europa');
+      return;
+    }
+    infoCard.hide();
+    telemetryPanel.setVisible(false);
+    divePanel.setVisible(false);
+    marsPanel.setVisible(false);
+    skySwapPanel.setVisible(false);
+    blackHolePanel.setVisible(false);
+    hud.setSceneMode('europa');
+    europaPanel.setVisible(true);
+    await sceneManager.switchTo('europa', { bodyId: 'europa', europaStage: stage });
   };
 
   telemetryPanel = new TelemetryPanel({
@@ -286,6 +314,54 @@ async function bootstrap(): Promise<void> {
     },
   });
 
+  europaPanel = new EuropaPanel({
+    onSelectStage: (stage) => {
+      const active = sceneManager.getActiveScene();
+      if (active instanceof EuropaOceanScene) {
+        active.setStage(stage);
+      }
+    },
+    onStartDrill: () => {
+      const active = sceneManager.getActiveScene();
+      if (active instanceof EuropaOceanScene) {
+        active.startDrill();
+      }
+    },
+    onReplayDrill: () => {
+      const active = sceneManager.getActiveScene();
+      if (active instanceof EuropaOceanScene) {
+        active.setStage('drill');
+      }
+    },
+    onToggleFlashlight: () => {
+      const active = sceneManager.getActiveScene();
+      if (active instanceof EuropaOceanScene) {
+        active.toggleFlashlight();
+      }
+    },
+    onTriggerSonar: () => {
+      const active = sceneManager.getActiveScene();
+      if (active instanceof EuropaOceanScene) {
+        active.triggerSonar();
+      }
+    },
+    onToggleMute: () => {
+      const active = sceneManager.getActiveScene();
+      if (active instanceof EuropaOceanScene) {
+        active.toggleAudioMute();
+      }
+    },
+    onReturnOverview: () => {
+      void enterOverviewScene('europa');
+    },
+    onVirtualInput: (action, activeFlag) => {
+      const active = sceneManager.getActiveScene();
+      if (active instanceof EuropaOceanScene) {
+        active.setVirtualInput(action, activeFlag);
+      }
+    },
+  });
+
   blackHolePanel = new BlackHolePanel({
     onSpinChange: (spin) => {
       const active = sceneManager.getActiveScene();
@@ -328,6 +404,54 @@ async function bootstrap(): Promise<void> {
     },
   });
 
+  europaPanel = new EuropaPanel({
+    onSelectStage: (stage) => {
+      const active = sceneManager.getActiveScene();
+      if (active instanceof EuropaOceanScene) {
+        active.setStage(stage);
+      }
+    },
+    onStartDrill: () => {
+      const active = sceneManager.getActiveScene();
+      if (active instanceof EuropaOceanScene) {
+        active.startDrill();
+      }
+    },
+    onReplayDrill: () => {
+      const active = sceneManager.getActiveScene();
+      if (active instanceof EuropaOceanScene) {
+        active.setStage('drill');
+      }
+    },
+    onToggleFlashlight: () => {
+      const active = sceneManager.getActiveScene();
+      if (active instanceof EuropaOceanScene) {
+        active.toggleFlashlight();
+      }
+    },
+    onTriggerSonar: () => {
+      const active = sceneManager.getActiveScene();
+      if (active instanceof EuropaOceanScene) {
+        active.triggerSonar();
+      }
+    },
+    onToggleMute: () => {
+      const active = sceneManager.getActiveScene();
+      if (active instanceof EuropaOceanScene) {
+        active.toggleAudioMute();
+      }
+    },
+    onReturnOverview: () => {
+      void enterOverviewScene('europa');
+    },
+    onVirtualInput: (action, activeFlag) => {
+      const active = sceneManager.getActiveScene();
+      if (active instanceof EuropaOceanScene) {
+        active.setVirtualInput(action, activeFlag);
+      }
+    },
+  });
+
   hud = new HudController(qualityManager, {
     onSelectBody: (id) => {
       const active = sceneManager.getActiveScene();
@@ -352,6 +476,9 @@ async function bootstrap(): Promise<void> {
     },
     onEnterBlackHole: () => {
       void enterBlackHoleScene();
+    },
+    onEnterEuropa: () => {
+      void enterEuropaScene();
     },
     onTriggerCatastrophe: (preset) => {
       const active = sceneManager.getActiveScene();
@@ -387,6 +514,8 @@ async function bootstrap(): Promise<void> {
         void enterOverviewScene('mars');
       } else if (active instanceof SkySwapScene || active instanceof BlackHoleScene) {
         void enterOverviewScene();
+      } else if (active instanceof EuropaOceanScene) {
+        void enterOverviewScene('europa');
       } else if (active instanceof SolarOverviewScene) {
         active.resetOverview();
       }
@@ -418,6 +547,9 @@ async function bootstrap(): Promise<void> {
       },
       onCatastropheUpdate: (snapshot) => {
         hud.updateCatastropheState(snapshot);
+      },
+      onEuropaProximityChange: (near) => {
+        hud.setEuropaProximity(near);
       },
     });
   });
@@ -470,6 +602,14 @@ async function bootstrap(): Promise<void> {
     return new BlackHoleScene({
       onTelemetry: (snapshot) => {
         blackHolePanel.update(snapshot);
+      },
+    });
+  });
+
+  sceneManager.register('europa', () => {
+    return new EuropaOceanScene({
+      onTelemetry: (snapshot) => {
+        europaPanel.update(snapshot);
       },
     });
   });
