@@ -90,11 +90,11 @@ const VENT_SPECS: readonly VentSpec[] = [
 ];
 
 const GEYSER_SPOTS: readonly [number, number][] = [
-  [-9.5, -18.0],
-  [16.0, -24.0],
-  [-24.0, -9.0],
-  [25.5, 11.0],
-  [-15.0, 22.0],
+  [-42.0, -58.0],
+  [36.0, -64.0],
+  [-82.0, -28.0],
+  [78.0, 44.0],
+  [-54.0, 72.0],
 ];
 
 const GOD_RAY_SPOTS: readonly [number, number, number][] = [
@@ -115,21 +115,42 @@ function smoothstepJS(edge0: number, edge1: number, x: number): number {
   return t * t * (3 - 2 * t);
 }
 
+function triWave(x: number): number {
+  const f = (x * 0.15915494) - Math.floor(x * 0.15915494);
+  return Math.abs(f * 2.0 - 1.0);
+}
+
 /** Exact match of europaIceTerrain.vert.glsl surfaceHeight */
 function sampleSurfaceHeight(x: number, z: number): number {
-  const craterClear = smoothstepJS(5.0, 16.0, Math.hypot(x, z));
-  const ridgeA = Math.abs(Math.sin(x * 0.085 + Math.cos(z * 0.065) * 1.4));
-  const ridgeB = Math.abs(Math.cos(z * 0.095 - Math.sin(x * 0.075) * 1.2));
-  const hills = (Math.sin(x * 0.038) * Math.cos(z * 0.034) + Math.sin((x + z) * 0.025)) * 2.1;
+  const radial = Math.hypot(x, z);
+  const apron = smoothstepJS(11.0, 26.0, radial);
 
-  const c1 = Math.exp(-Math.pow(Math.abs(x * 0.82 + z * 0.57 + Math.sin(z * 0.14) * 2.6 - 5.5), 2) * 0.16);
-  const c2 = Math.exp(-Math.pow(Math.abs(x * 0.44 - z * 0.89 + Math.cos(x * 0.12) * 3.1 + 8.0), 2) * 0.14);
-  const c3 = Math.exp(-Math.pow(Math.abs(x * 0.94 - z * 0.34 + Math.sin(z * 0.09) * 2.2 + 17.5), 2) * 0.18);
-  const crackMask = Math.min(1.0, Math.max(c1, Math.max(c2, c3)));
+  const fA = triWave(x * 0.11 + z * 0.07);
+  const fB = triWave(x * 0.08 - z * 0.13 + 1.4);
+  const fC = triWave(x * 0.23 - z * 0.19 + fA * 1.1);
+  const plates = (Math.min(fA, fB) * 1.85 + fC * 0.65 - 0.75) * apron;
 
-  const icyRidges = (Math.pow(1.0 - ridgeA, 2.2) + Math.pow(1.0 - ridgeB, 2.4)) * 1.25;
-  const chaos = (hills + icyRidges) * craterClear;
-  return chaos - crackMask * 2.15;
+  const l1 = x * 0.79 + z * 0.61 + Math.sin(z * 0.035) * 3.8 - 18.0;
+  const l2 = x * 0.41 - z * 0.91 + Math.cos(x * 0.028) * 4.5 + 24.0;
+  const l3 = x * 0.93 - z * 0.36 + Math.sin(z * 0.025) * 3.2 + 58.0;
+
+  const t1 = Math.exp(-(l1 * l1) * 0.055);
+  const t2 = Math.exp(-(l2 * l2) * 0.045);
+  const t3 = Math.exp(-(l3 * l3) * 0.038);
+
+  const lip1 = Math.exp(-Math.pow(Math.abs(l1) - 5.2, 2) * 0.18) * 1.55;
+  const lip2 = Math.exp(-Math.pow(Math.abs(l2) - 6.0, 2) * 0.16) * 1.75;
+  const lip3 = Math.exp(-Math.pow(Math.abs(l3) - 6.8, 2) * 0.14) * 2.1;
+
+  const troughMask = Math.min(1.0, Math.max(t1, Math.max(t2, t3)));
+  const ridgesAndTroughs = (lip1 + lip2 + lip3) * apron - troughMask * 3.25 * smoothstepJS(6.0, 14.0, radial);
+
+  const farMask = smoothstepJS(88.0, 210.0, radial);
+  const mA = triWave(x * 0.045 + z * 0.028);
+  const mB = triWave(x * 0.032 - z * 0.052 + 0.9);
+  const peaks = Math.pow(Math.max(1.0 - Math.min(mA, mB), 0.0001), 1.4) * 24.0 * farMask;
+
+  return plates + ridgesAndTroughs + peaks;
 }
 
 /** Exact match of europaSeafloor.vert.glsl oceanFloorHeight */
@@ -190,7 +211,7 @@ export class EuropaOceanScene extends BaseScene {
   // Stage 2: Drill refs
   private drillTunnelMat: THREE.ShaderMaterial | null = null;
   private drillParticlesMat: THREE.ShaderMaterial | null = null;
-  private drillBreachDiscMat: THREE.MeshBasicMaterial | null = null;
+  private drillBreachPortalMat: THREE.ShaderMaterial | null = null;
   private drillNoseMat: THREE.MeshStandardMaterial | null = null;
   private drillNoseLight: THREE.PointLight | null = null;
   private readonly drillDuration = 6.0;
@@ -239,8 +260,8 @@ export class EuropaOceanScene extends BaseScene {
   private lastPointerY = 0;
 
   private telemetryAccum = 0;
-  private readonly sunDir = new THREE.Vector3(0.72, 0.28, 0.63).normalize();
-  private readonly jupiterDir = new THREE.Vector3(-0.24, 0.34, -0.91).normalize();
+  private readonly sunDir = new THREE.Vector3(0.84, 0.24, -0.48).normalize();
+  private readonly jupiterDir = new THREE.Vector3(-0.43, 0.17, -0.89).normalize();
   private readonly tempVecA = new THREE.Vector3();
   private readonly tempVecB = new THREE.Vector3();
   private readonly tempQuat = new THREE.Quaternion();
@@ -297,35 +318,21 @@ export class EuropaOceanScene extends BaseScene {
   private buildSurfaceStage(): void {
     const loader = this.context.assetLoader;
 
-    // Deep space Milky Way + crisp starfield visible above the horizon
-    const milkyWayTex = loader.getTexture('milkyWay');
-    if (milkyWayTex) {
-      const dome = new THREE.Mesh(
-        new THREE.SphereGeometry(900, 48, 32),
-        new THREE.MeshBasicMaterial({
-          map: milkyWayTex,
-          color: 0x6f84b0,
-          side: THREE.BackSide,
-          depthWrite: false,
-        }),
-      );
-      this.surfaceGroup.add(dome);
-    }
-
+    // Crisp pinpoint vacuum starfield (dark deep space behind sunlit crescent Jupiter)
     const starCount = 2600;
     const starPos = new Float32Array(starCount * 3);
     const starCol = new Float32Array(starCount * 3);
     for (let i = 0; i < starCount; i++) {
       const theta = Math.random() * Math.PI * 2;
-      const phi = Math.acos(Math.random() * 0.98); // upper hemisphere + horizon
-      const r = 420 + Math.random() * 380;
+      const phi = Math.acos(Math.random() * 0.98);
+      const r = 680 + Math.random() * 480;
       starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
       starPos[i * 3 + 1] = r * Math.cos(phi) - 10;
       starPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
 
-      const tint = 0.65 + Math.random() * 0.35;
-      starCol[i * 3] = tint * (0.85 + Math.random() * 0.15);
-      starCol[i * 3 + 1] = tint * (0.88 + Math.random() * 0.12);
+      const tint = 0.55 + Math.random() * 0.45;
+      starCol[i * 3] = tint * (0.88 + Math.random() * 0.12);
+      starCol[i * 3 + 1] = tint * (0.9 + Math.random() * 0.1);
       starCol[i * 3 + 2] = tint;
     }
     const starGeo = new THREE.BufferGeometry();
@@ -334,21 +341,21 @@ export class EuropaOceanScene extends BaseScene {
     const stars = new THREE.Points(
       starGeo,
       new THREE.PointsMaterial({
-        size: 1.9,
+        size: 1.15,
         map: createStarSpriteTexture(),
         vertexColors: true,
         transparent: true,
-        opacity: 0.9,
+        opacity: 0.85,
         depthWrite: false,
       }),
     );
     this.surfaceGroup.add(stars);
 
-    // Colossal low-hanging Jupiter filling the northern horizon
+    // Physically proportional distant Jupiter centered cleanly in open starry sky above ridge
     this.jupiterGroup = new THREE.Group();
-    this.jupiterGroup.position.set(-22, 29, -138);
-    this.jupiterGroup.rotation.z = THREE.MathUtils.degToRad(5.2);
-    this.jupiterGroup.rotation.y = 0.65;
+    this.jupiterGroup.position.set(-365, 148, -760);
+    this.jupiterGroup.rotation.z = THREE.MathUtils.degToRad(3.1);
+    this.jupiterGroup.rotation.y = 0.88;
 
     const jupTex = loader.getTexture('jupiter');
     this.jupiterSphereMat = new THREE.ShaderMaterial({
@@ -361,27 +368,24 @@ export class EuropaOceanScene extends BaseScene {
       vertexShader: jupiterVert,
       fragmentShader: jupiterFrag,
     });
-    const jupMesh = new THREE.Mesh(new THREE.SphereGeometry(62, 96, 72), this.jupiterSphereMat);
+    const jupMesh = new THREE.Mesh(new THREE.SphereGeometry(104, 96, 72), this.jupiterSphereMat);
     this.jupiterGroup.add(jupMesh);
-
-    const haloSprite = new THREE.Sprite(
-      new THREE.SpriteMaterial({
-        map: createGlowTexture(
-          'rgba(255, 175, 95, 0.25)',
-          'rgba(235, 115, 45, 0.09)',
-          'rgba(180, 65, 20, 0.0)',
-        ),
-        blending: THREE.AdditiveBlending,
-        transparent: true,
-        depthWrite: false,
-      }),
-    );
-    haloSprite.scale.set(178, 178, 1);
-    this.jupiterGroup.add(haloSprite);
     this.surfaceGroup.add(this.jupiterGroup);
 
-    // High-segment icy terrain with Tholin cracks
-    const terrainGeo = new THREE.PlaneGeometry(180, 180, 220, 220);
+    // Tiny sunlit crescent Io visible near Jupiter in the cold black sky
+    const ioMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(2.5, 24, 18),
+      new THREE.MeshStandardMaterial({
+        color: 0xd4a95a,
+        roughness: 0.92,
+        metalness: 0.0,
+      }),
+    );
+    ioMesh.position.set(-228, 122, -680);
+    this.surfaceGroup.add(ioMesh);
+
+    // Broad 520m fractured glacial crust terrain
+    const terrainGeo = new THREE.PlaneGeometry(520, 520, 240, 240);
     terrainGeo.rotateX(-Math.PI / 2);
     this.surfaceTerrainMat = new THREE.ShaderMaterial({
       uniforms: {
@@ -397,25 +401,28 @@ export class EuropaOceanScene extends BaseScene {
     const terrainMesh = new THREE.Mesh(terrainGeo, this.surfaceTerrainMat);
     this.surfaceGroup.add(terrainMesh);
 
-    // Lighting for Cryobot industrial hull
-    const surfSun = new THREE.DirectionalLight(0xeef6ff, 2.3);
-    surfSun.position.copy(this.sunDir).multiplyScalar(80);
+    // Sharp faceted 3D glacial ice boulders & frost blocks providing true foreground/midground scale
+    this.buildSurfaceIceBoulders();
+
+    // Harsh grazing vacuum solar lighting + faint directional Jupitershine bounce
+    const surfSun = new THREE.DirectionalLight(0xf6f9ff, 2.75);
+    surfSun.position.copy(this.sunDir).multiplyScalar(120);
     this.surfaceGroup.add(surfSun);
 
-    const jupBounceLight = new THREE.DirectionalLight(0xff8c42, 0.95);
-    jupBounceLight.position.copy(this.jupiterDir).multiplyScalar(80);
+    const jupBounceLight = new THREE.DirectionalLight(0xd98a52, 0.3);
+    jupBounceLight.position.copy(this.jupiterDir).multiplyScalar(120);
     this.surfaceGroup.add(jupBounceLight);
 
-    const surfAmbient = new THREE.AmbientLight(0x1b334f, 0.75);
+    const surfAmbient = new THREE.AmbientLight(0x111d30, 0.34);
     this.surfaceGroup.add(surfAmbient);
 
-    // Cryobot Industrial Lander & Thermal Melter
+    // Aerospace NASA/JPL-grade Cryobot lander & thermal borehole
     this.buildCryobot();
 
-    // Cryo-Geysers + Cryobot Sublimation Steam Plume (GPU particle system)
-    const perGeyser = 550;
+    // Distant tectonic Cryo-Geysers + delicate Cryobot borehole sublimation vapor
+    const perGeyser = 340;
     const geyserCount = GEYSER_SPOTS.length * perGeyser;
-    const steamCount = 150;
+    const steamCount = 85;
     const totalSurfParticles = geyserCount + steamCount;
 
     const dummyPos = new Float32Array(totalSurfParticles * 3);
@@ -429,22 +436,22 @@ export class EuropaOceanScene extends BaseScene {
     for (let g = 0; g < GEYSER_SPOTS.length; g++) {
       const [gx, gz] = GEYSER_SPOTS[g];
       const gy = sampleSurfaceHeight(gx, gz);
-      const tiltX = (Math.random() - 0.5) * 2.2;
-      const tiltZ = (Math.random() - 0.5) * 2.2;
+      const tiltX = (Math.random() - 0.5) * 3.0;
+      const tiltZ = (Math.random() - 0.5) * 3.0;
 
       for (let i = 0; i < perGeyser; i++) {
         const ang = Math.random() * Math.PI * 2;
-        const coneR = Math.pow(Math.random(), 0.7) * 2.4;
-        origins[ptr * 3] = gx + (Math.random() - 0.5) * 1.1;
-        origins[ptr * 3 + 1] = gy + 0.15;
-        origins[ptr * 3 + 2] = gz + (Math.random() - 0.5) * 1.1;
+        const coneR = Math.pow(Math.random(), 0.7) * 3.8;
+        origins[ptr * 3] = gx + (Math.random() - 0.5) * 1.4;
+        origins[ptr * 3 + 1] = gy + 0.1;
+        origins[ptr * 3 + 2] = gz + (Math.random() - 0.5) * 1.4;
 
         vels[ptr * 3] = tiltX + Math.cos(ang) * coneR;
-        vels[ptr * 3 + 1] = 8.5 + Math.random() * 9.5;
+        vels[ptr * 3 + 1] = 10.5 + Math.random() * 12.5;
         vels[ptr * 3 + 2] = tiltZ + Math.sin(ang) * coneR;
 
         seeds[ptr] = Math.random();
-        scales[ptr] = 0.7 + Math.random() * 1.15;
+        scales[ptr] = 0.42 + Math.random() * 0.55;
         kinds[ptr] = 0.0;
         ptr++;
       }
@@ -453,17 +460,17 @@ export class EuropaOceanScene extends BaseScene {
     const botBaseY = sampleSurfaceHeight(0, 0);
     for (let i = 0; i < steamCount; i++) {
       const ang = Math.random() * Math.PI * 2;
-      const r = 0.55 + Math.random() * 1.15;
+      const r = 0.25 + Math.random() * 0.55;
       origins[ptr * 3] = Math.cos(ang) * r;
-      origins[ptr * 3 + 1] = botBaseY + 0.15;
+      origins[ptr * 3 + 1] = botBaseY + 0.05;
       origins[ptr * 3 + 2] = Math.sin(ang) * r;
 
-      vels[ptr * 3] = Math.cos(ang) * (0.95 + Math.random() * 1.2);
-      vels[ptr * 3 + 1] = 1.2 + Math.random() * 1.8;
-      vels[ptr * 3 + 2] = Math.sin(ang) * (0.95 + Math.random() * 1.2);
+      vels[ptr * 3] = Math.cos(ang) * (0.45 + Math.random() * 0.65);
+      vels[ptr * 3 + 1] = 1.1 + Math.random() * 1.4;
+      vels[ptr * 3 + 2] = Math.sin(ang) * (0.45 + Math.random() * 0.65);
 
       seeds[ptr] = Math.random();
-      scales[ptr] = 0.55 + Math.random() * 0.85;
+      scales[ptr] = 0.24 + Math.random() * 0.36;
       kinds[ptr] = 1.0;
       ptr++;
     }
@@ -496,10 +503,68 @@ export class EuropaOceanScene extends BaseScene {
     this.surfaceOrbitControls = new OrbitControls(this.camera, this.context.engine.domElement);
     this.surfaceOrbitControls.enableDamping = true;
     this.surfaceOrbitControls.dampingFactor = 0.06;
-    this.surfaceOrbitControls.minDistance = 5.5;
-    this.surfaceOrbitControls.maxDistance = 42;
-    this.surfaceOrbitControls.maxPolarAngle = Math.PI * 0.485;
+    this.surfaceOrbitControls.minDistance = 4.5;
+    this.surfaceOrbitControls.maxDistance = 54;
+    this.surfaceOrbitControls.maxPolarAngle = Math.PI * 0.488;
     this.surfaceOrbitControls.enabled = false;
+  }
+
+  private buildSurfaceIceBoulders(): void {
+    const baseGeo = new THREE.DodecahedronGeometry(1.0, 1).toNonIndexed();
+    const pos = baseGeo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const vx = pos.getX(i);
+      const vy = pos.getY(i);
+      const vz = pos.getZ(i);
+      const jitter = 0.82 + 0.26 * Math.abs(Math.sin(vx * 3.8 + vy * 2.7 - vz * 3.3));
+      pos.setXYZ(i, vx * jitter, vy * jitter * 0.62, vz * jitter);
+    }
+    baseGeo.computeVertexNormals();
+
+    const boulderCount = 260;
+    const mat = new THREE.MeshStandardMaterial({
+      color: 0xe6f0f8,
+      emissive: 0x162b40,
+      emissiveIntensity: 0.45,
+      roughness: 0.44,
+      metalness: 0.05,
+      flatShading: true,
+    });
+    const instanced = new THREE.InstancedMesh(baseGeo, mat, boulderCount);
+    const dummy = new THREE.Object3D();
+    const tint = new THREE.Color();
+
+    for (let i = 0; i < boulderCount; i++) {
+      const ang = (i * 2.39996) % (Math.PI * 2);
+      const dist = 7.5 + Math.pow((i + 1) / boulderCount, 0.85) * 140.0;
+      const bx = Math.cos(ang) * dist + Math.sin(i * 1.7) * 3.5;
+      const bz = Math.sin(ang) * dist + Math.cos(i * 1.3) * 3.5;
+      const by = sampleSurfaceHeight(bx, bz);
+
+      const scaleBase = dist < 24 ? (0.14 + (i % 6) * 0.05) : (0.38 + (i % 10) * 0.18);
+      dummy.position.set(bx, by + scaleBase * 0.18, bz);
+      dummy.rotation.set(
+        ((i * 17) % 10) * 0.14,
+        ang + i * 0.6,
+        ((i * 13) % 10) * 0.12,
+      );
+      dummy.scale.set(
+        scaleBase * (0.9 + (i % 5) * 0.18),
+        scaleBase * (0.55 + (i % 4) * 0.22),
+        scaleBase * (0.85 + (i % 6) * 0.16),
+      );
+      dummy.updateMatrix();
+      instanced.setMatrixAt(i, dummy.matrix);
+
+      const shade = 0.72 + ((i * 29) % 10) * 0.032;
+      tint.setRGB(shade * 0.88, shade * 0.94, shade);
+      instanced.setColorAt(i, tint);
+    }
+    instanced.instanceMatrix.needsUpdate = true;
+    if (instanced.instanceColor) {
+      instanced.instanceColor.needsUpdate = true;
+    }
+    this.surfaceGroup.add(instanced);
   }
 
   private buildCryobot(): void {
@@ -507,123 +572,185 @@ export class EuropaOceanScene extends BaseScene {
     this.cryobotGroup = new THREE.Group();
     this.cryobotGroup.position.set(0, groundY + 1.55, 0);
 
-    const hullMat = new THREE.MeshStandardMaterial({
-      color: 0xcbd5e1,
-      metalness: 0.72,
-      roughness: 0.34,
-    });
-    const darkArmorMat = new THREE.MeshStandardMaterial({
-      color: 0x1e293b,
-      metalness: 0.82,
+    const aeroWhiteMat = new THREE.MeshStandardMaterial({
+      color: 0xdce4ee,
+      metalness: 0.35,
       roughness: 0.42,
     });
-    const goldFoilMat = new THREE.MeshStandardMaterial({
-      color: 0xd97706,
+    const anodizedDarkMat = new THREE.MeshStandardMaterial({
+      color: 0x1a2230,
+      metalness: 0.78,
+      roughness: 0.38,
+    });
+    const titaniumMat = new THREE.MeshStandardMaterial({
+      color: 0x64748b,
+      metalness: 0.82,
+      roughness: 0.32,
+    });
+    const kaptonGoldMat = new THREE.MeshStandardMaterial({
+      color: 0xc88a22,
+      metalness: 0.92,
+      roughness: 0.28,
+    });
+    const steelMat = new THREE.MeshStandardMaterial({
+      color: 0x94a3b8,
       metalness: 0.88,
       roughness: 0.24,
     });
     const cyanLedMat = new THREE.MeshStandardMaterial({
       color: 0x38bdf8,
       emissive: 0x38bdf8,
-      emissiveIntensity: 1.9,
-      roughness: 0.2,
+      emissiveIntensity: 1.5,
+      roughness: 0.25,
     });
     this.cryobotCoreMat = new THREE.MeshStandardMaterial({
-      color: 0xff9a3c,
-      emissive: 0xff5a14,
-      emissiveIntensity: 2.2,
-      roughness: 0.2,
+      color: 0xff7b29,
+      emissive: 0xff4508,
+      emissiveIntensity: 1.6,
+      roughness: 0.3,
     });
 
-    // Main cylindrical pressure chassis
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.74, 2.2, 24), hullMat);
-    body.position.y = 0.25;
-    this.cryobotGroup.add(body);
+    // Lower octagonal descent deck + telemetry ring
+    const lowerDeck = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.96, 0.28, 8), anodizedDarkMat);
+    lowerDeck.position.y = -0.22;
+    this.cryobotGroup.add(lowerDeck);
 
-    // Gold thermal MLI jacket collars
-    const collarTop = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.76, 0.35, 24), goldFoilMat);
-    collarTop.position.y = 0.9;
-    this.cryobotGroup.add(collarTop);
+    // Crinkled Kapton gold MLI insulated instrument bay
+    const kaptonBay = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.82, 0.65, 8), kaptonGoldMat);
+    kaptonBay.position.y = 0.22;
+    this.cryobotGroup.add(kaptonBay);
 
-    const collarMid = new THREE.Mesh(new THREE.CylinderGeometry(0.79, 0.79, 0.22, 24), darkArmorMat);
-    collarMid.position.y = 0.1;
-    this.cryobotGroup.add(collarMid);
+    // Upper white composite avionics pressure hull
+    const upperHull = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.74, 0.95, 16), aeroWhiteMat);
+    upperHull.position.y = 0.95;
+    this.cryobotGroup.add(upperHull);
 
-    // Molten nuclear-thermal drill cone at bottom
-    const meltCone = new THREE.Mesh(new THREE.ConeGeometry(0.72, 1.35, 24), this.cryobotCoreMat);
-    meltCone.rotation.x = Math.PI;
-    meltCone.position.y = -1.2;
-    this.cryobotGroup.add(meltCone);
+    // Equipment collar + subtle navigation micro-LEDs
+    const topCap = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.64, 0.18, 16), anodizedDarkMat);
+    topCap.position.y = 1.48;
+    this.cryobotGroup.add(topCap);
 
-    // Glowing thermal ring above tip
-    const heatRing = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.075, 12, 32), this.cryobotCoreMat);
-    heatRing.rotation.x = Math.PI / 2;
-    heatRing.position.y = -0.78;
-    this.cryobotGroup.add(heatRing);
+    // Dark recessed borehole pit flush on ice surface beneath drill column
+    const borePitRim = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.88, 28), anodizedDarkMat);
+    borePitRim.rotation.x = -Math.PI / 2;
+    borePitRim.position.y = -1.52;
+    this.cryobotGroup.add(borePitRim);
 
-    // 4 industrial radiator / ice-anchor fins + landing struts
+    const borePitCore = new THREE.Mesh(new THREE.CircleGeometry(0.42, 24), this.cryobotCoreMat);
+    borePitCore.rotation.x = -Math.PI / 2;
+    borePitCore.position.y = -1.51;
+    this.cryobotGroup.add(borePitCore);
+
+    // Precision central Cryo-Drill thermal lance descending into the borehole
+    const drillCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.45, 16), anodizedDarkMat);
+    drillCollar.position.y = -0.58;
+    this.cryobotGroup.add(drillCollar);
+
+    const drillShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.95, 16), steelMat);
+    drillShaft.position.y = -1.05;
+    this.cryobotGroup.add(drillShaft);
+
+    const thermalTip = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.48, 16), this.cryobotCoreMat);
+    thermalTip.rotation.x = Math.PI;
+    thermalTip.position.y = -1.42;
+    this.cryobotGroup.add(thermalTip);
+
+    // 4 JPL-style quadpod structural truss legs + shock sleeves + wide snowshoes
     for (let i = 0; i < 4; i++) {
       const ang = (i / 4) * Math.PI * 2 + Math.PI / 4;
       const strutGroup = new THREE.Group();
       strutGroup.rotation.y = ang;
 
-      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.4, 0.42), darkArmorMat);
-      fin.position.set(0.84, 0.35, 0);
-      strutGroup.add(fin);
+      const mountShoulder = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.22, 0.2), anodizedDarkMat);
+      mountShoulder.position.set(0.88, -0.18, 0);
+      strutGroup.add(mountShoulder);
 
-      const led = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.32, 0.08), cyanLedMat);
-      led.position.set(0.92, 0.65, 0);
-      strutGroup.add(led);
-
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.65, 10), darkArmorMat);
-      leg.position.set(1.15, -0.75, 0);
-      leg.rotation.z = -0.34;
+      // Primary strut spanning exact vector (0.88, -0.18) -> (1.66, -1.52)
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.058, 1.56, 10), titaniumMat);
+      leg.position.set(1.27, -0.85, 0);
+      leg.rotation.z = 0.527;
       strutGroup.add(leg);
 
-      const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.12, 12), hullMat);
-      pad.position.set(1.42, -1.48, 0);
+      // Diagonal secondary damper brace spanning exact vector (0.90, -0.78) -> (1.38, -1.04)
+      const brace = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.56, 8), steelMat);
+      brace.position.set(1.14, -0.91, 0);
+      brace.rotation.z = 1.074;
+      strutGroup.add(brace);
+
+      // Circular landing footpad flush on surface (-1.53 relative to Cryobot origin)
+      const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.30, 0.09, 16), anodizedDarkMat);
+      pad.position.set(1.66, -1.52, 0);
       strutGroup.add(pad);
+
+      // Tiny recessed avionics LED slit on bus corner
+      const led = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.14, 0.04), cyanLedMat);
+      led.position.set(0.75, 0.96, 0);
+      strutGroup.add(led);
 
       this.cryobotGroup.add(strutGroup);
     }
 
-    // Top communications / laser altimeter turret + glowing cyan beacon
-    const domeCap = new THREE.Mesh(new THREE.SphereGeometry(0.66, 20, 14, 0, Math.PI * 2, 0, Math.PI / 2), darkArmorMat);
-    domeCap.position.y = 1.35;
-    this.cryobotGroup.add(domeCap);
+    // Starboard angled finned RTG nuclear power source
+    const rtgGroup = new THREE.Group();
+    rtgGroup.position.set(0.82, 0.42, -0.18);
+    rtgGroup.rotation.z = -0.58;
+    const rtgCore = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.82, 12), anodizedDarkMat);
+    rtgGroup.add(rtgCore);
+    for (let f = 0; f < 4; f++) {
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.72, 0.02), anodizedDarkMat);
+      fin.rotation.y = (f / 4) * Math.PI;
+      rtgGroup.add(fin);
+    }
+    this.cryobotGroup.add(rtgGroup);
 
-    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 1.15, 10), hullMat);
-    mast.position.set(0.2, 1.95, 0);
+    // Port-side High-Gain parabolic Dish Antenna + umbilical fiber tether winch spool
+    const hgaGroup = new THREE.Group();
+    hgaGroup.position.set(-0.48, 1.65, 0.15);
+    hgaGroup.rotation.set(0.25, 0.4, 0.35);
+    const dishBowl = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.06, 0.14, 20), aeroWhiteMat);
+    hgaGroup.add(dishBowl);
+    const feedHorn = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.035, 0.34, 8), anodizedDarkMat);
+    feedHorn.position.y = 0.2;
+    hgaGroup.add(feedHorn);
+    this.cryobotGroup.add(hgaGroup);
+
+    const tetherSpool = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.34, 16), kaptonGoldMat);
+    tetherSpool.rotation.z = Math.PI / 2;
+    tetherSpool.position.set(-0.78, 0.52, 0.12);
+    this.cryobotGroup.add(tetherSpool);
+
+    // Slender stereo Mastcam + nav beacon
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.042, 0.92, 10), titaniumMat);
+    mast.position.set(0.26, 1.98, 0.14);
     this.cryobotGroup.add(mast);
 
-    const dish = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.14, 16), goldFoilMat);
-    dish.position.set(-0.22, 1.75, 0.15);
-    dish.rotation.set(0.4, 0, 0.45);
-    this.cryobotGroup.add(dish);
+    const camHead = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.12, 0.14), aeroWhiteMat);
+    camHead.position.set(0.28, 2.46, 0.16);
+    this.cryobotGroup.add(camHead);
 
-    const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 12), cyanLedMat);
-    beacon.position.set(0.2, 2.55, 0);
-    this.cryobotGroup.add(beacon);
+    const navBeacon = new THREE.Mesh(new THREE.SphereGeometry(0.042, 10, 10), cyanLedMat);
+    navBeacon.position.set(0.28, 2.58, 0.16);
+    this.cryobotGroup.add(navBeacon);
 
-    // Glow sprite under Cryobot thermal tip
+    // Subtle localized glow sprite & warm light tucked strictly inside borehole pit
     this.cryobotGlowSprite = new THREE.Sprite(
       new THREE.SpriteMaterial({
         map: createGlowTexture(
-          'rgba(255, 165, 85, 0.55)',
-          'rgba(255, 85, 20, 0.25)',
-          'rgba(255, 40, 10, 0.0)',
+          'rgba(255, 130, 50, 0.38)',
+          'rgba(220, 65, 15, 0.14)',
+          'rgba(180, 30, 5, 0.0)',
         ),
         blending: THREE.AdditiveBlending,
         transparent: true,
         depthWrite: false,
       }),
     );
-    this.cryobotGlowSprite.position.set(0, -1.25, 0);
-    this.cryobotGlowSprite.scale.set(2.4, 2.4, 1);
+    this.cryobotGlowSprite.position.set(0, -1.42, 0);
+    this.cryobotGlowSprite.scale.set(1.85, 1.85, 1);
     this.cryobotGroup.add(this.cryobotGlowSprite);
 
-    this.cryobotMeltLight = new THREE.PointLight(0xff6b22, 2.8, 14, 1.4);
-    this.cryobotMeltLight.position.set(0, -1.1, 0);
+    this.cryobotMeltLight = new THREE.PointLight(0xff5e1a, 2.2, 8.5, 1.6);
+    this.cryobotMeltLight.position.set(0, -1.3, 0);
     this.cryobotGroup.add(this.cryobotMeltLight);
 
     this.surfaceGroup.add(this.cryobotGroup);
@@ -648,16 +775,41 @@ export class EuropaOceanScene extends BaseScene {
     tunnel.position.y = -4;
     this.drillGroup.add(tunnel);
 
-    // Bottom translucent ice seal awaiting fracture at breach
-    this.drillBreachDiscMat = new THREE.MeshBasicMaterial({
-      color: 0x38bdf8,
+    // Bottom radial-gradient fractured ice breach portal
+    this.drillBreachPortalMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0 },
+        uBreachGlow: { value: 0 },
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform float uBreachGlow;
+        varying vec2 vUv;
+        void main() {
+          vec2 p = vUv * 2.0 - 1.0;
+          float r = length(p);
+          float ang = (abs(p.x) + abs(p.y)) > 0.001 ? atan(p.y, p.x) : 0.0;
+          float cracks = pow(max(abs(sin(ang * 7.0 + r * 4.5 - uTime * 1.8)), 0.0001), 6.0);
+          float radial = smoothstep(1.0, 0.05, r);
+          vec3 deepPortal = mix(vec3(0.01, 0.06, 0.16), vec3(0.18, 0.72, 1.15), radial * 0.65 + uBreachGlow * 0.55);
+          deepPortal += vec3(0.45, 0.95, 1.35) * cracks * (0.25 + uBreachGlow * 0.85) * smoothstep(0.1, 0.85, r);
+          float alpha = smoothstep(1.0, 0.18, r) * (0.68 + uBreachGlow * 0.32);
+          gl_FragColor = vec4(clamp(deepPortal, vec3(0.0), vec3(3.0)), alpha);
+        }
+      `,
       transparent: true,
-      opacity: 0.45,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       side: THREE.DoubleSide,
     });
-    const breachDisc = new THREE.Mesh(new THREE.CircleGeometry(5.2, 48), this.drillBreachDiscMat);
+    const breachDisc = new THREE.Mesh(new THREE.CircleGeometry(5.2, 48), this.drillBreachPortalMat);
     breachDisc.rotation.x = -Math.PI / 2;
     breachDisc.position.y = -32;
     this.drillGroup.add(breachDisc);
@@ -826,7 +978,7 @@ export class EuropaOceanScene extends BaseScene {
       const rayMat = new THREE.ShaderMaterial({
         uniforms: {
           uTime: { value: i * 1.7 },
-          uOpacity: { value: 0.24 },
+          uOpacity: { value: 0.16 },
         },
         vertexShader: godRaysVert,
         fragmentShader: godRaysFrag,
@@ -889,7 +1041,7 @@ export class EuropaOceanScene extends BaseScene {
       const spec = VENT_SPECS[i];
       const baseY = sampleOceanFloorHeight(spec.x, spec.z);
 
-      const ventGeo = new THREE.CylinderGeometry(spec.radius * 0.48, spec.radius * 1.45, spec.height, 28, 18, true);
+      const ventGeo = new THREE.CylinderGeometry(spec.radius * 0.48, spec.radius * 1.45, spec.height, 40, 28, true);
       const vMat = new THREE.ShaderMaterial({
         uniforms: {
           uTime: { value: i * 1.3 },
@@ -911,10 +1063,10 @@ export class EuropaOceanScene extends BaseScene {
       this.oceanGroup.add(ventMesh);
       this.ventMats.push(vMat);
 
-      // Glowing hot core cap inside chimney throat
+      // Recessed ember core inside chimney throat
       const throatCore = new THREE.Mesh(
-        new THREE.CircleGeometry(spec.radius * 0.44, 18),
-        new THREE.MeshBasicMaterial({ color: 0xffaa33, side: THREE.DoubleSide }),
+        new THREE.CircleGeometry(spec.radius * 0.42, 18),
+        new THREE.MeshBasicMaterial({ color: 0xc85a14, side: THREE.DoubleSide }),
       );
       throatCore.rotation.x = -Math.PI / 2;
       throatCore.position.set(spec.x, baseY + spec.height - 1.15, spec.z);
@@ -1160,18 +1312,18 @@ export class EuropaOceanScene extends BaseScene {
     if (nextStage === 'surface') {
       this.meltIntensity = 0.25;
       const groundY = sampleSurfaceHeight(0, 0);
-      this.camera.fov = 56;
+      this.camera.fov = 42;
       this.camera.updateProjectionMatrix();
-      this.camera.position.set(8.2, groundY + 3.6, 12.8);
+      this.camera.position.set(9.8, groundY + 2.35, 13.6);
       if (this.surfaceOrbitControls) {
-        this.surfaceOrbitControls.target.set(-1.5, groundY + 2.4, -2.0);
+        this.surfaceOrbitControls.target.set(-1.4, groundY + 2.35, -4.5);
         this.surfaceOrbitControls.update();
       }
       this.breachShockwaveAge = -1;
       this.context.engine.setScreenUnderwater({
         active: true,
-        vignette: 0.26,
-        aberration: 0.0008,
+        vignette: 0.14,
+        aberration: 0.0004,
         underwaterTint: 0.0,
         speedLines: 0.0,
         shockwaveProgress: 0.0,
@@ -1322,13 +1474,13 @@ export class EuropaOceanScene extends BaseScene {
       this.geyserMat.uniforms.uMeltIntensity.value = this.meltIntensity;
     }
     if (this.cryobotCoreMat) {
-      this.cryobotCoreMat.emissiveIntensity = 1.5 + this.meltIntensity * 1.8;
+      this.cryobotCoreMat.emissiveIntensity = 1.15 + this.meltIntensity * 1.4;
     }
     if (this.cryobotMeltLight) {
-      this.cryobotMeltLight.intensity = 2.4 + this.meltIntensity * 3.5;
+      this.cryobotMeltLight.intensity = 1.8 + this.meltIntensity * 2.2;
     }
     if (this.cryobotGlowSprite) {
-      const s = 2.1 + this.meltIntensity * 1.1;
+      const s = 1.6 + this.meltIntensity * 0.7;
       this.cryobotGlowSprite.scale.set(s, s, 1);
     }
     if (this.cryobotGroup) {
@@ -1355,8 +1507,9 @@ export class EuropaOceanScene extends BaseScene {
       this.drillParticlesMat.uniforms.uTime.value = elapsed;
       this.drillParticlesMat.uniforms.uBreachGlow.value = breachRamp;
     }
-    if (this.drillBreachDiscMat) {
-      this.drillBreachDiscMat.opacity = 0.25 + breachRamp * 0.72;
+    if (this.drillBreachPortalMat) {
+      this.drillBreachPortalMat.uniforms.uTime.value = elapsed;
+      this.drillBreachPortalMat.uniforms.uBreachGlow.value = breachRamp;
     }
     if (this.drillNoseMat) {
       this.drillNoseMat.emissiveIntensity = 3.2 + Math.sin(elapsed * 18.0) * 0.45 - breachRamp * 1.4;

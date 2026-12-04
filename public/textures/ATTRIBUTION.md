@@ -22,6 +22,7 @@ The 2K equirectangular planetary textures in this directory are sourced from **S
 - `mars_4k.jpg` (fallback: `mars_2k.jpg`)
 - `mars_normal_4k.jpg` (optional normal map)
 - `jupiter_4k.jpg` (fallback: `jupiter_2k.jpg`)
+- `europa_4k.jpg` (fallback: `europa_2k.jpg` — NASA/JPL/USGS Galileo SSI & Voyager 1/2 cylindrical global mosaic, color-balanced by Björn Jónsson)
 - `saturn_4k.jpg` (fallback: `saturn_2k.jpg`)
 - `saturn_ring_alpha.png`
 - `uranus_4k.jpg` (fallback: `uranus_2k.jpg`)

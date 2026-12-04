@@ -375,7 +375,7 @@ export class SolarOverviewScene extends BaseScene {
             mars: 0.9,
             venus: 0.82,
             jupiter: 0.78,
-            europa: 0.42,
+            europa: 0.5,
             saturn: 0.8,
             uranus: 0.76,
             neptune: 0.76,

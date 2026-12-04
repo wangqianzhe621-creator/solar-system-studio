@@ -37,16 +37,17 @@ vec3 safeNorm(vec3 v) {
 void main() {
   vec3 N = safeNorm(vWorldNormal);
 
-  float crackTex = noise2(vec2(vUv.x * 14.0, vHeightFrac * 18.0));
-  float veinSignal = smoothstep(0.62, 0.88, crackTex) * smoothstep(0.1, 0.95, vHeightFrac);
-  float throatGlow = smoothstep(0.72, 1.0, vHeightFrac);
+  float crackTex = noise2(vec2(vUv.x * 16.0, vHeightFrac * 22.0));
+  float strata = noise2(vec2(vUv.x * 6.0, vHeightFrac * 36.0));
+  float veinSignal = smoothstep(0.68, 0.90, crackTex) * smoothstep(0.15, 0.92, vHeightFrac);
+  float throatGlow = smoothstep(0.84, 1.0, vHeightFrac);
   float pulse = 0.78 + 0.22 * sin(uTime * 3.4 + vWorldPos.x * 0.4 + vWorldPos.y * 0.5);
 
-  vec3 rockCol = mix(vec3(0.03, 0.035, 0.045), vec3(0.13, 0.09, 0.065), crackTex);
+  vec3 rockCol = mix(vec3(0.018, 0.022, 0.030), vec3(0.11, 0.082, 0.062), crackTex * 0.7 + strata * 0.3);
 
-  // Molten mineral fissures & superheated chimney throat
-  vec3 magmaCol = mix(vec3(1.65, 0.38, 0.06), vec3(2.45, 1.35, 0.28), throatGlow);
-  vec3 emissive = magmaCol * (veinSignal * 0.9 + throatGlow * 1.35) * pulse;
+  // Recessed volcanic crimson-amber sulfide fissures (restrained throat so chimneys retain basalt relief)
+  vec3 magmaCol = mix(vec3(1.15, 0.24, 0.04), vec3(1.65, 0.78, 0.16), throatGlow);
+  vec3 emissive = magmaCol * (veinSignal * 0.72 + throatGlow * 0.85) * pulse;
 
   // Flashlight surface reaction
   vec3 spotCol = vec3(0.0);
@@ -61,11 +62,11 @@ void main() {
     spotCol = vec3(0.86, 0.95, 1.05) * cone * atten * (rockCol * 4.5 * diff + 0.14) * 2.0;
   }
 
-  vec3 col = rockCol * 0.55 + spotCol + emissive;
+  vec3 col = rockCol * 0.52 + spotCol + emissive;
 
   float camDist = length(cameraPosition - vWorldPos);
   float fog = clamp(1.0 - exp(-uFogDensity * uFogDensity * camDist * camDist), 0.0, 1.0);
-  col = mix(col, uFogColor, fog) + emissive * (1.0 - fog * 0.45) * 0.36;
+  col = mix(col, uFogColor, fog) + emissive * (1.0 - fog * 0.45) * 0.3;
 
   // Sonar contour highlights vents across distant abyss
   if (uSonarFade > 0.001) {
@@ -77,5 +78,5 @@ void main() {
     col += vec3(0.24, 1.32, 1.72) * sonar;
   }
 
-  gl_FragColor = vec4(clamp(col, vec3(0.0), vec3(5.0)), 1.0);
+  gl_FragColor = vec4(clamp(col, vec3(0.0), vec3(3.8)), 1.0);
 }

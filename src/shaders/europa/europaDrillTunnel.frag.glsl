@@ -35,39 +35,36 @@ float fbm(vec2 p) {
 }
 
 void main() {
-  // Seamless cylindrical angle tiling + rapid upward scroll (diving downwards)
   float ang = vUv.x * 6.2831853;
   vec2 cylP = vec2(cos(ang) * 2.2, sin(ang) * 2.2);
   float scroll = uTime * uSpeed * 3.8;
 
-  // Parallax Layer A (near translucent wall + fractures)
-  float f1 = fbm(vec2(cylP.x * 2.1 + cylP.y * 1.1, vUv.y * 11.0 - scroll));
-  float crackLine = max(1.0 - abs(sin((vUv.x * 8.0 + f1 * 2.8) * 3.14159)), 0.0);
-  float crackA = pow(max(crackLine, 0.0001), 6.0);
+  // Deep glacial indigo-sapphire walls with multi-layer fractures
+  float f1 = fbm(vec2(cylP.x * 2.3 + cylP.y * 1.1, vUv.y * 12.0 - scroll));
+  float crackLine = max(1.0 - abs(sin((vUv.x * 9.0 + f1 * 2.9) * 3.14159)), 0.0);
+  float crackA = pow(max(crackLine, 0.0001), 7.5);
 
-  // Parallax Layer B (deeper glacial bubbles & sapphire veining)
-  float f2 = fbm(vec2(cylP.y * 3.2 - cylP.x * 1.8, vUv.y * 18.0 - scroll * 1.42));
-  float bubbles = smoothstep(0.68, 0.88, noise2(vec2(vUv.x * 42.0, vUv.y * 46.0 - scroll * 1.6)));
+  float f2 = fbm(vec2(cylP.y * 3.4 - cylP.x * 1.9, vUv.y * 19.0 - scroll * 1.45));
+  float bubbles = smoothstep(0.68, 0.88, noise2(vec2(vUv.x * 46.0, vUv.y * 50.0 - scroll * 1.65)));
 
-  vec3 deepGlacier = vec3(0.015, 0.085, 0.21);
-  vec3 brightIce = vec3(0.14, 0.48, 0.78);
-  vec3 wallCol = mix(deepGlacier, brightIce, f1 * 0.6 + crackA * 0.55);
-  wallCol += vec3(0.08, 0.28, 0.48) * f2 * 0.55;
-  wallCol += vec3(0.55, 0.86, 1.08) * bubbles * 0.52;
+  vec3 deepGlacier = vec3(0.008, 0.045, 0.125);
+  vec3 brightIce = vec3(0.09, 0.36, 0.64);
+  vec3 wallCol = mix(deepGlacier, brightIce, f1 * 0.58 + crackA * 0.62);
+  wallCol += vec3(0.04, 0.22, 0.42) * f2 * 0.55;
+  wallCol += vec3(0.48, 0.82, 1.08) * bubbles * 0.48;
 
-  // Cryobot molten orange core illuminating melt rim ahead/below
-  float noseDist = abs(vWorldPos.y + 4.5);
-  float moltenGlow = exp(-noseDist * 0.16) * (1.0 - uBreachGlow * 0.65);
-  wallCol += vec3(1.15, 0.36, 0.08) * moltenGlow * (0.42 + 0.58 * f1);
+  // Focused thermal amber glow only along melt zone near Cryobot nose
+  float noseDist = abs(vWorldPos.y + 3.2);
+  float moltenGlow = exp(-noseDist * 0.24) * (1.0 - uBreachGlow * 0.72);
+  wallCol += vec3(0.95, 0.32, 0.06) * moltenGlow * (0.35 + 0.55 * f1);
 
-  // Lower breach portal light bursting bright cyan from underneath as we near breakthrough
-  float bottomFactor = smoothstep(-4.0, -34.0, vWorldPos.y);
-  vec3 breachLight = vec3(0.32, 0.92, 1.35) * bottomFactor * (0.3 + uBreachGlow * 1.2);
+  // Abyssal cyan breach portal light from deep below
+  float bottomFactor = smoothstep(-6.0, -34.0, vWorldPos.y);
+  vec3 breachLight = vec3(0.18, 0.72, 1.15) * bottomFactor * (0.28 + uBreachGlow * 1.15);
   wallCol += breachLight;
 
-  // Top shaft fades cleanly into darkness
-  float topDark = smoothstep(24.0, 4.0, vWorldPos.y);
-  wallCol *= 0.22 + 0.78 * topDark;
+  float topDark = smoothstep(24.0, 3.0, vWorldPos.y);
+  wallCol *= 0.18 + 0.82 * topDark;
 
-  gl_FragColor = vec4(clamp(wallCol, vec3(0.0), vec3(4.5)), 1.0);
+  gl_FragColor = vec4(clamp(wallCol, vec3(0.0), vec3(3.5)), 1.0);
 }
