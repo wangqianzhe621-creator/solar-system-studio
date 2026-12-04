@@ -50,6 +50,14 @@ interface BodyNode {
   labelEl: HTMLDivElement;
 }
 
+interface MoonEclipseEntry {
+  parentId: string;
+  uEclipseSunPos: { value: THREE.Vector3 };
+  uEclipseOccluderPos: { value: THREE.Vector3 };
+  uEclipseOccluderRadius: { value: number };
+  uEclipseUmbraTint: { value: THREE.Vector3 };
+}
+
 export class SolarOverviewScene extends BaseScene {
   readonly id = 'overview' as const;
   readonly camera: THREE.PerspectiveCamera;
@@ -62,6 +70,7 @@ export class SolarOverviewScene extends BaseScene {
 
   private readonly bodies = new Map<string, BodyNode>();
   private readonly clickTargets: THREE.Mesh[] = [];
+  private readonly moonEclipseEntries: MoonEclipseEntry[] = [];
   private asteroidBeltGroup = new THREE.Group();
   private starsPoints: THREE.Points | null = null;
   private sunShaderMat: THREE.ShaderMaterial | null = null;
@@ -394,7 +403,82 @@ export class SolarOverviewScene extends BaseScene {
             }
           }
 
-          mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial(matParams));
+          const stdMat = new THREE.MeshStandardMaterial(matParams);
+          if (data.parent) {
+            const parentNode = this.bodies.get(data.parent);
+            const entry: MoonEclipseEntry = {
+              parentId: data.parent,
+              uEclipseSunPos: { value: new THREE.Vector3(0, 0, 0) },
+              uEclipseOccluderPos: { value: new THREE.Vector3() },
+              uEclipseOccluderRadius: { value: parentNode ? parentNode.data.radius : 0 },
+              uEclipseUmbraTint: {
+                value:
+                  data.id === 'moon'
+                    ? new THREE.Vector3(0.03, 0.007, 0.003)
+                    : new THREE.Vector3(0.0, 0.0, 0.0),
+              },
+            };
+            this.moonEclipseEntries.push(entry);
+
+            stdMat.customProgramCacheKey = () => 'moon-eclipse-v1';
+            stdMat.onBeforeCompile = (shader) => {
+              shader.uniforms.uEclipseSunPos = entry.uEclipseSunPos;
+              shader.uniforms.uEclipseOccluderPos = entry.uEclipseOccluderPos;
+              shader.uniforms.uEclipseOccluderRadius = entry.uEclipseOccluderRadius;
+              shader.uniforms.uEclipseUmbraTint = entry.uEclipseUmbraTint;
+
+              shader.vertexShader = shader.vertexShader
+                .replace(
+                  '#include <common>',
+                  '#include <common>\nvarying vec3 vEclipseWorldPos;\n',
+                )
+                .replace(
+                  '#include <project_vertex>',
+                  '#include <project_vertex>\nvEclipseWorldPos = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;\n',
+                );
+
+              shader.fragmentShader = shader.fragmentShader
+                .replace(
+                  '#include <common>',
+                  `#include <common>
+varying vec3 vEclipseWorldPos;
+uniform vec3 uEclipseSunPos;
+uniform vec3 uEclipseOccluderPos;
+uniform float uEclipseOccluderRadius;
+uniform vec3 uEclipseUmbraTint;
+`,
+                )
+                .replace(
+                  '#include <lights_fragment_end>',
+                  `#include <lights_fragment_end>
+{
+  if ( uEclipseOccluderRadius > 0.001 ) {
+    vec3 eToSun = uEclipseSunPos - vEclipseWorldPos;
+    float eSunDist = length( eToSun );
+    vec3 eL = eToSun / max( eSunDist, 0.0001 );
+    vec3 eToOcc = uEclipseOccluderPos - vEclipseWorldPos;
+    float eProj = dot( eToOcc, eL );
+    if ( eProj > 0.0 && eProj < eSunDist ) {
+      vec3 eClosest = eToOcc - eL * eProj;
+      float eDistAxis = length( eClosest );
+      float ePenumbra = max( 0.08, eProj * 0.042 );
+      float eLit = smoothstep(
+        uEclipseOccluderRadius - ePenumbra,
+        uEclipseOccluderRadius + ePenumbra,
+        eDistAxis
+      );
+      vec3 eCol = mix( uEclipseUmbraTint, vec3( 1.0 ), eLit );
+      reflectedLight.directDiffuse *= eCol;
+      reflectedLight.directSpecular *= eLit;
+    }
+  }
+}
+`,
+                );
+            };
+          }
+
+          mesh = new THREE.Mesh(geo, stdMat);
           tiltGroup.add(mesh);
 
           if (data.id === 'saturn') {
@@ -519,7 +603,7 @@ export class SolarOverviewScene extends BaseScene {
 
     for (let i = 0; i < count; i++) {
       const angle = Math.random() * Math.PI * 2;
-      const radius = 55.5 + Math.random() * 9.5;
+      const radius = 53.5 + Math.random() * 7.0;
       const y = (Math.random() - 0.5) * 3.2;
 
       dummy.position.set(Math.cos(angle) * radius, y, Math.sin(angle) * radius);
@@ -669,6 +753,9 @@ export class SolarOverviewScene extends BaseScene {
     if (this.saturnRingMat) {
       this.saturnRingMat.uniforms.uSunPosition.value.set(x, y, z);
     }
+    this.moonEclipseEntries.forEach((entry) => {
+      entry.uEclipseSunPos.value.set(x, y, z);
+    });
   }
 
   setPlaying(playing: boolean): void {
@@ -759,6 +846,16 @@ export class SolarOverviewScene extends BaseScene {
         saturn.group.getWorldPosition(this.saturnRingMat.uniforms.uSaturnCenter.value);
       }
     }
+
+    this.moonEclipseEntries.forEach((entry) => {
+      const parentNode = this.bodies.get(entry.parentId);
+      if (parentNode && parentNode.group.visible) {
+        parentNode.group.getWorldPosition(entry.uEclipseOccluderPos.value);
+        entry.uEclipseOccluderRadius.value = parentNode.data.radius * parentNode.group.scale.x;
+      } else {
+        entry.uEclipseOccluderRadius.value = 0.0;
+      }
+    });
 
     if (this.solarStorm?.isControllingCamera()) {
       // Storm camera guidance owns framing until animation finishes or user drags
@@ -881,6 +978,7 @@ export class SolarOverviewScene extends BaseScene {
     this.bodies.forEach((b) => b.labelEl.remove());
     this.bodies.clear();
     this.clickTargets.length = 0;
+    this.moonEclipseEntries.length = 0;
 
     if (this.starsPoints) {
       const mat = this.starsPoints.material as THREE.PointsMaterial;
